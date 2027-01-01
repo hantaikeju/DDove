@@ -6,3 +6,7 @@
 	path = Engine/LeanCLR
 	url = https://github.com/focus-creative-games/leanclr.git
 	shallow = true
+[submodule "ThirdParty/LeanCLR.Godot"]
+	path = ThirdParty/LeanCLR.Godot
+	url = https://github.com/focus-creative-games/leanclr-godot.git
+	shallow = true
