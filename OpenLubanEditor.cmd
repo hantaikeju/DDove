@@ -6,4 +6,4 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-py -3 Tools\dotnet11.py --launch "%CD%\Tools\LubanEditor\bin\Release\net11.0-windows\DDove.LubanEditor.exe" %*
+py -3 Tools\dotnet11.py --launch "%CD%\Tools\LubanEditor\bin\studio\Release\net11.0-windows\DDove.LubanEditor.exe" %*

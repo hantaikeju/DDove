@@ -2,8 +2,8 @@
   <PropertyGroup>
     <TargetFramework>net11.0-windows</TargetFramework>
     <OutputType>WinExe</OutputType>
-    <UseWindowsForms>true</UseWindowsForms>
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <UseWPF>true</UseWPF>
+    <BaseOutputPath>bin\studio\</BaseOutputPath>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>DDove.LubanEditor</AssemblyName>
