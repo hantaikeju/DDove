@@ -47,22 +47,40 @@ public partial class Window : Godot.Control
 script = ExtResource("1")
 [node name="Content" type="Control" parent="."]
 [node name="Button" type="Button" parent="."]
+unique_name_in_owner = true
 [node name="1 label" type="Label" parent="."]
+unique_name_in_owner = true
 [node name="class" type="Label" parent="."]
+unique_name_in_owner = true
 [node name="Old" type="Label" parent="."]
+unique_name_in_owner = true
+[node name="New" type="Label" parent="."]
+unique_name_in_owner = false
+[node name="Decoration" type="Label" parent="Button"]
+text = "unique_name_in_owner = true"
 [node name="Timer" type="Timer" parent="."]
+unique_name_in_owner = true
 """
         scene.write_text(text, encoding="utf-8")
         first = build(project)
-        if '"Button"' not in first or '"Old"' not in first or '"Timer"' in first:
+        if ('"Button"' not in first or '"Old"' not in first or
+                any(path in first for path in ('"Content"', '"New"', '"Button/Decoration"', '"Timer"'))):
             raise RuntimeError("Unexpected initial bindings")
         moved = text.replace('type="Button" parent="."', 'type="Button" parent="Content"')
-        scene.write_text(moved.replace('name="Old"', 'name="New"'), encoding="utf-8")
+        moved = moved.replace('unique_name_in_owner = true\n[node name="New"', '[node name="New"')
+        scene.write_text(moved.replace('unique_name_in_owner = false', 'unique_name_in_owner = true'),
+                         encoding="utf-8")
         second = build(project)
         if '"Content/Button"' not in second or '"New"' not in second or '"Old"' in second:
             raise RuntimeError("Bindings were stale after changing only the scene")
         if (project / "bin/Debug/net10.0/DDove.UI.Generator.dll").exists():
             raise RuntimeError("Editor generator copied to the game")
+        # Removing every marker must remove UI even if a previous build emitted it.
+        scene.write_text(text.replace("unique_name_in_owner = true", ""), encoding="utf-8")
+        missing = subprocess.run(["dotnet", "build", "--nologo"], cwd=project, timeout=120,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if missing.returncode == 0 or b"CS0103" not in missing.stdout or b"UI" not in missing.stdout:
+            raise RuntimeError("Unmarked layout still exposes UI or failed unexpectedly")
         # A second layout cannot safely reuse the first layout's node paths.
         (scripts / "Window.cs").write_text(
             "namespace Game.Views; public partial class Window : Godot.Control {}",

@@ -8,6 +8,7 @@ script = ExtResource("1")
 [node name="Left" type="Control" parent="."]
 
 [node name="Button" type="Button" parent="Left"]
+unique_name_in_owner = true
 text = "left"
 
 [node name="Right" type="Control" parent="."]
@@ -16,7 +17,9 @@ text = "left"
 text = "right"
 
 [node name="Button2" type="Button" parent="Right"]
+unique_name_in_owner = true
 text = "second"
 
 [node name="标题" type="Label" parent="."]
+unique_name_in_owner = true
 text = "text"

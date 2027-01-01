@@ -11,11 +11,11 @@ tags: [Godot, UI, Tween, 绑定]
 <Import Project="../../../Framework/Adapters/Godot/UI/UI.props" />
 ```
 
-## 自动绑定控件
+## 只绑定带 % 标记的控件
 
 1. 给窗口场景的根节点挂一个独立的 C# 脚本，例如 `Inventory.cs` 中的 `public partial class Inventory : Control`。文件名与类名一致。
-2. 在场景中添加控件，保留默认名也可以。保存为 `.tscn`，构建 C# 项目。无需为控件逐个启用场景唯一名称（%）或填写路径。
-3. 在根脚本的 `_Ready()` 或其后使用 `UI.`。例如，在场景中添加默认名称的 Label 和 Button，可直接写下列代码。点击后的行为由游戏脚本决定。
+2. 在场景树中选中需要访问的控件，右键勾选 **作为唯一名称访问（Access as Unique Name）**。可以多选。节点旁出现 `%` 即已标记，无需把 `%` 输入节点名。允许保留默认名称。
+3. 保存 `.tscn` 并构建 C# 项目。只有标记过的静态控件才会出现在根脚本的 `UI.` 下。例如标记默认名的 Label 和 Button 后，在 `_Ready()` 中访问它们。点击后的行为由游戏脚本决定。
 
 ```csharp
 public override void _Ready()
@@ -27,22 +27,24 @@ public override void _Ready()
 
 | 场景中的控件 | 生成的属性 |
 | --- | --- |
-| 只有一个名叫 Button 的控件，位于任意层级 | `UI.Button` |
-| Button2、标题 | `UI.Button2`、`UI.标题` |
-| Left/Button 与 Right/Button 同时存在 | `UI.Left_Button`、`UI.Right_Button` |
-| 1 label、class | `UI._1_label`、`UI.@class` |
+| 未标记的背景、布局容器 | 不生成 |
+| `Left/%Button` 和 `Right/Button` | 仅生成左侧的 `UI.Button` |
+| `%Button2`、`%标题` | `UI.Button2`、`UI.标题` |
+| `%1 label`、`%class` | `UI._1_label`、`UI.@class` |
 
-同名时使用从根开始的相对路径，分隔符和特殊字符转为下划线。仍冲突时按路径排序追加数字后缀。移动名称唯一的控件只需保存场景并重新构建。改名、新增或删除同名控件可能改变属性名，按编译提示更新引用。建议仅给有明确业务含义的控件取易读名称，例如 `StartButton`。
+标记只对当前控件生效，子控件需单独标记。同一场景所有者下的唯一名称不能重复。如果两个 Button 都需要绑定，请分别命名，例如 `StartButton` 和 `BackButton`。特殊字符转为下划线，转换后重名会带上父路径，仍冲突时追加数字后缀。
+
+移动、改名或取消标记后，保存场景并重新构建。取消标记会移除对应属性。如果没有标记任何可绑定控件，整个 `UI` 属性都不会生成。从全量生成版本升级时，给脚本实际使用的控件补上标记，按编译提示更新引用。
 
 ### 生成范围与排查
 
 - 本项目使用 .NET 10 SDK 和 C# 14。编译器从 `.tscn` 读取节点及根脚本，生成根类私有的 `UI` 属性。无需单独运行生成命令或提交生成文件。生成器位于 `Framework/Adapters/Godot/UI/Generator/`。
-- 仅收集本场景显式声明原生类型的 Control 及其子类。子场景内部控件交给子场景根脚本。继承场景中未写明类型的节点、运行时创建的列表项不展开。首次访问按相对路径查找并缓存。运行时销毁后重建的控件应由创建方管理引用。
-- 没有生成属性时，检查项目导入、场景是否已保存、根脚本路径和同名 partial 类。多个场景共用一个根脚本，或者根类名、已有成员与 `UI` 冲突时，编译器会发出 `DDUI001` 并跳过该类。为不同布局使用独立根脚本，或消除命名冲突。
+- 仅收集本场景显式声明原生类型且带 `unique_name_in_owner = true` 的 Control 及其子类。子场景内部控件交给子场景根脚本。继承场景中未写明类型的节点、运行时创建的列表项不展开。首次访问按相对路径查找并缓存。运行时销毁后重建的控件应由创建方管理引用。
+- 没有生成属性时，检查控件旁的 `%`、项目导入、场景是否已保存、根脚本路径和同名 partial 类。多个场景共用一个根脚本，或者根类名、已有成员与 `UI` 冲突时，编译器会发出 `DDUI001` 并跳过该类。为不同布局使用独立根脚本，或消除命名冲突。
 
 ## 窗口动画
 
-窗口脚本引入 `using DDove.UI;`。在已进树且可见的窗口根 Control 上创建 Tween，目标可以是子控件。例如场景中有名为 Caption 的 Label。
+窗口脚本引入 `using DDove.UI;`。在已进树且可见的窗口根 Control 上创建 Tween，目标可以是子控件。例如场景中有已标记的 `%Caption`（Label）。
 
 ```csharp
 var tween = this.CreateUITween();
@@ -67,4 +69,4 @@ tween.TweenProperty(UI.Caption, "modulate:a", 1.0f, 0.3).From(0.0f);
 
 ## 验证
 
-在 DDove 根目录运行 `py -3 Tools/check_ui.py`，验证只改场景后的路径刷新、默认名称、标识符转换及共享脚本冲突。用 `py -3 Tools/assets.py` 验证官方 Godot 的工程和独立 PCK。Windows x64 的 LeanCLR 运行 `py -3 Framework/Adapters/LeanCLR.Godot/build.py --assets`。两种宿主都已验证 `DDOVE_UI_BINDINGS_OK` 和 `DDOVE_UI_TWEEN_OK`。`Framework/Samples/AssetSmoke/Main.tscn` 演示无 % 标记的同名控件和中文名称。样例在 `Framework/Samples/AssetSmoke/UITweenChecks.cs`，覆盖自然完成、父级及窗口隐藏、重开、手动停止、退树与销毁、窗口间隔离。
+在 DDove 根目录运行 `py -3 Tools/check_ui.py`，验证标记增删、全部取消、移动控件、标识符转换及共享脚本冲突。用 `py -3 Tools/assets.py` 验证官方 Godot 的工程和独立 PCK。Windows x64 的 LeanCLR 运行 `py -3 Framework/Adapters/LeanCLR.Godot/build.py --assets`。两种宿主都已验证 `DDOVE_UI_BINDINGS_OK` 和 `DDOVE_UI_TWEEN_OK`。`Framework/Samples/AssetSmoke/Main.tscn` 演示同名按钮中仅标记一个，以及中文名称绑定。样例在 `Framework/Samples/AssetSmoke/UITweenChecks.cs`，覆盖自然完成、父级及窗口隐藏、重开、手动停止、退树与销毁、窗口间隔离。

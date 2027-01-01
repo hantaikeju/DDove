@@ -39,17 +39,22 @@ public sealed class SceneBindings : IIncrementalGenerator
     private static readonly Regex Attribute = new("""(\w+)="((?:\\.|[^"\\])*)["]""");
     private static readonly Regex Script = new("""^script\s*=\s*ExtResource\(\s*"([^"]+)"\s*\)""");
 
+    private static readonly Regex UniqueName = new(@"^unique_name_in_owner\s*=\s*true\s*(?:;.*)?$");
+
     private static Scene? Parse(AdditionalText file, CancellationToken token)
     {
         var source = file.GetText(token);
         if (source == null) return null;
         var scripts = new Dictionary<string, string>();
         bool root = false;
+        Child? pending = null;
         Scene? scene = null;
         foreach (var span in source.Lines)
         {
             token.ThrowIfCancellationRequested();
             var line = span.ToString().TrimStart();
+            // The marker belongs only to the current node, never to its descendants.
+            if (line.StartsWith('[')) pending = null;
             bool resource = line.StartsWith("[ext_resource ", StringComparison.Ordinal);
             if (resource || line.StartsWith("[node ", StringComparison.Ordinal))
             {
@@ -69,7 +74,12 @@ public sealed class SceneBindings : IIncrementalGenerator
                 if (root) continue;
                 if (scene == null) return null;
                 if (type != null && fields.TryGetValue("name", out var name))
-                    scene.Children.Add(new(parent == "." ? name : parent + "/" + name, type));
+                    pending = new(parent == "." ? name : parent + "/" + name, type);
+            }
+            else if (pending != null && scene != null && UniqueName.IsMatch(line))
+            {
+                scene.Children.Add(pending);
+                pending = null;
             }
             else if (root && Script.Match(line) is { Success: true } match &&
                      scripts.TryGetValue(match.Groups[1].Value, out var script))

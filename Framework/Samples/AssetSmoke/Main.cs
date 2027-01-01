@@ -32,8 +32,8 @@ public partial class Main : Node
                 try { await pending; throw new Exception("Pending request survived shutdown"); }
                 catch (OperationCanceledException) { }
             }
-            Check(UI.Left_Button.Text == "left" && UI.Right_Button.Text == "right" &&
-                  UI.Button2.GetParent() == UI.Right && UI.标题.Text == "text",
+            Check(UI.Button.Text == "left" && UI.Button2.Text == "second" &&
+                  UI.标题.Text == "text",
                   "Generated control bindings differ from the scene");
             GD.Print("DDOVE_UI_BINDINGS_OK");
             UITweenChecks.Run(this);
