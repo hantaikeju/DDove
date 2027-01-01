@@ -7,13 +7,21 @@ import tempfile
 import unittest
 
 
+ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(ROOT / "Tools"), str(ROOT / "Framework/Adapters/LeanCLR.Godot")]
+import assets
+import godot
+import luban
+import player
+
+
 class LayoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
         cls.base = Path(tmp.name)
-        source = Path(__file__).resolve().parents[2]
+        source = ROOT
         cls.repo = cls.base / "GodotLeanCLR"
         cls.game = cls.repo / "Projects/Game"
         cls.tool = cls.repo / "Tools/workspace.py"
@@ -65,6 +73,17 @@ class LayoutTests(unittest.TestCase):
             self.assertTrue((self.repo / "Docs" / folder / "index.md").is_file())
         self.assertTrue((self.game / "Wiki/index.md").is_file())
         self.execute("check")
+
+    def test_smoke_projects_survive_a_fresh_checkout(self):
+        for location, folder, name in [(godot.SAMPLE, "Godot", "GodotSmoke"),
+                                       (assets.SAMPLE, "Assets", "AssetSmoke"),
+                                       (luban.SAMPLE / "Client", "Luban/Client", "LubanSmoke")]:
+            with self.subTest(project=name):
+                path = self.repo / location.relative_to(ROOT)
+                self.assertEqual(path, self.repo / "Framework/Tests/Smoke" / folder)
+                self.assertEqual(player.sample_name(path), name)
+                project = (path / "project.godot").read_text(encoding="utf-8")
+                self.assertIn(f'assembly_name="{name}"', project)
 
     def test_prepare_is_idempotent(self):
         self.execute("prepare")

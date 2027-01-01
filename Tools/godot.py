@@ -13,7 +13,7 @@ NAME = "Godot_v4.8-stable_mono_win64"
 SHA256 = "b541d52f0da14d4e568d1bea2a60f3d3d35fd3598d9ccf18c831ba5b276dadf6"
 VERSION = "4.8.stable.mono.official.6b1d9928d"
 LOCAL = ROOT / ".local"
-SAMPLE = ROOT / "Framework/Samples/GodotSmoke"
+SAMPLE = ROOT / "Framework/Tests/Smoke/Godot"
 
 
 def install():

@@ -1,4 +1,4 @@
-"""Package the minimal GodotSmoke scene and exercise the actual LeanCLR player."""
+"""Package a smoke test and exercise the actual LeanCLR player."""
 import hashlib
 import json
 import os
@@ -25,7 +25,9 @@ def sha(path):
 
 
 def sample_name(sample):
-    return sample.parent.name if sample.name == "Client" else sample.name
+    # Keep executable and pack names aligned with the C# project, independent of its folder.
+    project, = sample.glob("*.csproj")
+    return project.stem
 
 
 def stage(out, spec, bcl, sample, game):

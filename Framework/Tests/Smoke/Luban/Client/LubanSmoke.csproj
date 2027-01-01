@@ -4,5 +4,5 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-  <Import Project="../../../Adapters/Godot/Luban/Luban.props" />
+  <Import Project="../../../../Adapters/Godot/Luban/Luban.props" />
 </Project>

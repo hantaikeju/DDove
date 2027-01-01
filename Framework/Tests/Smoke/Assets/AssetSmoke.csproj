@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Adapters/Godot/Assets/DDove.Assets.csproj" />
+    <ProjectReference Include="../../../Adapters/Godot/Assets/DDove.Assets.csproj" />
   </ItemGroup>
-  <Import Project="../../Adapters/Godot/UI/UI.props" />
+  <Import Project="../../../Adapters/Godot/UI/UI.props" />
 </Project>

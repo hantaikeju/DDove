@@ -13,8 +13,10 @@ from check import GODOT, GODOT_REV, LEAN, ROOT, SDK, SDK_REV, verify
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "Tools"))
+import assets
 import godot
 import leanclr
+import luban
 from player import smoke
 
 OUT = ROOT / "Output/LeanCLR.Godot"
@@ -167,15 +169,15 @@ def main():
     sample = godot.SAMPLE
     libraries, sources, resources = [], [], []
     if args.assets or args.luban:
-        sample = sample.parent / "AssetSmoke"
         projects = [HERE.parent / "Godot/Assets/DDove.Assets.csproj"]
         if args.luban:
-            sample = sample.parent / "LubanSmoke/Client"
+            sample = luban.SAMPLE / "Client"
             run(PYTHON, ROOT / "Tools/luban.py", sample.parent, "--check")
             projects.append(HERE.parent / "Luban/DDove.Luban.csproj")
             resources.append(sample / "Assets/Config/Tables.tres")
             sources = [HERE.parent / "Godot/Luban/LubanAssets.cs", *sorted((sample / "Generated/Luban").rglob("*.cs"))]
         else:
+            sample = assets.SAMPLE
             ui = HERE.parent / "Godot/UI"
             sources = [ui / "UI.props"]
             resources.extend([ui / "UITweens.cs", ui / "Generator/SceneBindings.cs",

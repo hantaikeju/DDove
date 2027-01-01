@@ -36,6 +36,11 @@ public override void _Ready()
 
 移动、改名或取消标记后，保存场景并重新构建。取消标记会移除对应属性。如果没有标记任何可绑定控件，整个 `UI` 属性都不会生成。从全量生成版本升级时，给脚本实际使用的控件补上标记，按编译提示更新引用。
 
+### 给控件快速加标记
+
+- 单个控件可以按 `F2`、`Home`，在原名前输入半角 `%`，按回车确认。例如输入 `%Title`，Godot 将其识别为唯一名称标记，节点名仍是 `Title`，代码使用 `UI.Title`。
+- Godot 4.8 默认没有给切换动作分配按键。在 **编辑器 → 编辑器设置 → 快捷键** 中搜索“切换作为唯一名称访问”（Toggle Access as Unique Name），为该动作指定按键。选中多个控件后可以一起切换。
+
 ### 生成范围与排查
 
 - 本项目使用 .NET 10 SDK 和 C# 14。编译器从 `.tscn` 读取节点及根脚本，生成根类私有的 `UI` 属性。无需单独运行生成命令或提交生成文件。生成器位于 `Framework/Adapters/Godot/UI/Generator/`。
@@ -69,4 +74,4 @@ tween.TweenProperty(UI.Caption, "modulate:a", 1.0f, 0.3).From(0.0f);
 
 ## 验证
 
-在 DDove 根目录运行 `py -3 Tools/check_ui.py`，验证标记增删、全部取消、移动控件、标识符转换及共享脚本冲突。用 `py -3 Tools/assets.py` 验证官方 Godot 的工程和独立 PCK。Windows x64 的 LeanCLR 运行 `py -3 Framework/Adapters/LeanCLR.Godot/build.py --assets`。两种宿主都已验证 `DDOVE_UI_BINDINGS_OK` 和 `DDOVE_UI_TWEEN_OK`。`Framework/Samples/AssetSmoke/Main.tscn` 演示同名按钮中仅标记一个，以及中文名称绑定。样例在 `Framework/Samples/AssetSmoke/UITweenChecks.cs`，覆盖自然完成、父级及窗口隐藏、重开、手动停止、退树与销毁、窗口间隔离。
+在 DDove 根目录运行 `py -3 Tools/check_ui.py`，验证标记增删、全部取消、移动控件、标识符转换及共享脚本冲突。用 `py -3 Tools/assets.py` 验证官方 Godot 的工程和独立 PCK。Windows x64 的 LeanCLR 运行 `py -3 Framework/Adapters/LeanCLR.Godot/build.py --assets`。两种宿主都已验证 `DDOVE_UI_BINDINGS_OK` 和 `DDOVE_UI_TWEEN_OK`。`Framework/Tests/Smoke/Assets/Main.tscn` 演示同名按钮中仅标记一个，以及中文名称绑定。动画测试在 `Framework/Tests/Smoke/Assets/UITweenChecks.cs`，覆盖自然完成、父级及窗口隐藏、重开、手动停止、退树与销毁、窗口间隔离。

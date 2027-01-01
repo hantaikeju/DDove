@@ -18,7 +18,7 @@
 | 要做的事 | 入口 |
 | --- | --- |
 | 开发游戏 | `Projects/<游戏名>/`，业务文档在游戏自己的 `Wiki/` |
-| 维护框架 | `Framework/`，包含 Core、适配层、样例和测试 |
+| 维护框架 | `Framework/` 下的 Core 和适配层。教学示例放在 `Samples/`，单元、集成和冒烟测试放在 `Tests/` |
 | 查框架约定、研究经验 | `Docs/` 下的 [framework_wiki](Docs/framework_wiki/index.md) 和 [research_wiki](Docs/research_wiki/index.md) |
 | 检查上游依赖 | `Engine/` 和 `ThirdParty/` |
 | 运行工具、查找产物 | `Tools/` 和 `Output/` |

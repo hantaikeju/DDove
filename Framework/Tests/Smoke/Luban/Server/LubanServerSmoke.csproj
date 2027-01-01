@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../Adapters/Luban/DDove.Luban.csproj" />
+    <ProjectReference Include="../../../../Adapters/Luban/DDove.Luban.csproj" />
     <Compile Include="../Output/Luban/server/Generated/Luban/**/*.cs" />
   </ItemGroup>
 </Project>

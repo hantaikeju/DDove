@@ -5,7 +5,7 @@ tags: [Luban, 配置, Godot, LeanCLR]
 ---
 # 用 Luban 生成与加载配置
 
-游戏维护 `Config/` 中的 CSV、字段分组和生成的 `cfg.Tables`。DDove 提供导表工具、二进制读取和 Godot 资源适配。查看可运行样例 `Framework/Samples/LubanSmoke/`，其中 Client 和 Server 独立编译。
+游戏维护 `Config/` 中的 CSV、字段分组和生成的 `cfg.Tables`。DDove 提供导表工具、二进制读取和 Godot 资源适配。查看冒烟工程 `Framework/Tests/Smoke/Luban/`，其中 Client 和 Server 独立编译。
 
 ## 准备与验证
 
@@ -46,7 +46,7 @@ py -3 Tools/luban.py Projects/Game --target server
 
 客户端提交源表、`Client/Generated/Luban/` 和 `Client/Assets/Config/Tables.tres`。工具先在临时目录生成，Luban 拒绝重复主键时保留原有文件。`--check` 比对生成结果，有差异时失败且不改目标文件。过期的自动生成 C# 会被清理。请把手写扩展放在生成目录之外。回退时同时恢复源表、生成代码和数据。
 
-服务端独立输出至游戏的 `Output/Luban/server/`，其中 `Generated/Luban/` 和 `Data/*.bytes` 均为可再生成的文件。引用 `Framework/Adapters/Luban/DDove.Luban.csproj`，按 `Framework/Samples/LubanSmoke/Server/Program.cs` 使用 `TableReader.Read`。双端同名类型分开编译。不要把源表、服务端输出或私有字段放进客户端。当前验证仅覆盖独立 .NET 进程读表，尚未接入 Fantasy。
+服务端独立输出至游戏的 `Output/Luban/server/`，其中 `Generated/Luban/` 和 `Data/*.bytes` 均为可再生成的文件。引用 `Framework/Adapters/Luban/DDove.Luban.csproj`，按 `Framework/Tests/Smoke/Luban/Server/Program.cs` 使用 `TableReader.Read`。双端同名类型分开编译。不要把源表、服务端输出或私有字段放进客户端。当前验证仅覆盖独立 .NET 进程读表，尚未接入 Fantasy。
 
 ## Godot 中查询
 

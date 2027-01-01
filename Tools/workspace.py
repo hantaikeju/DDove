@@ -10,7 +10,8 @@ import wiki
 ROOT = wiki.BASE
 UPSTREAM = ("Engine/Godot", "Engine/LeanCLR", "ThirdParty/Fantasy")
 FRAMEWORK_DIRS = ("Engine", "ThirdParty", "Framework/Core", "Framework/Adapters",
-                  "Framework/Tests", "Framework/Samples", "Tools/Build",
+                  "Framework/Samples", "Framework/Tests/Unit", "Framework/Tests/Integration",
+                  "Framework/Tests/Smoke", "Tools/Build",
                   wiki.FRAMEWORK_WIKI.relative_to(ROOT).as_posix(),
                   wiki.RESEARCH_WIKI.relative_to(ROOT).as_posix())
 GAME_DIRS = ("Client", "Server", "Shared", "Logic", "LocalServer", "Protocol",

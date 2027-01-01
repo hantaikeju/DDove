@@ -6,7 +6,7 @@ import tempfile
 
 import godot
 
-SAMPLE = godot.ROOT / "Framework/Samples/AssetSmoke"
+SAMPLE = godot.ROOT / "Framework/Tests/Smoke/Assets"
 PACKER = godot.ROOT / "Framework/Adapters/LeanCLR.Godot/pack.gd"
 
 
