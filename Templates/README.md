@@ -1,8 +1,14 @@
-# 给独立游戏仓库建立知识库
+# 建立独立游戏仓库
 
-确认目标游戏仓库后，将 `Game/` 中的 [AGENTS.md](Game/AGENTS.md) 和 [Wiki](Game/Wiki/index.md) 放到它的根目录。已有同名文件时按段合并，保留游戏已有约定。
+以下命令在 DDove 的上级目录执行。示例使用 MyGame，只对不存在的目标执行。模板内包含游戏 Wiki、目录占位、忽略规则和空的版本锁。
 
-1. 在游戏索引填写所用 DDove 提交和实际目录，连到相同版本的框架 Wiki。
-2. 按真实功能复制 [模块模板](Game/Wiki/模块模板.md) 并加入游戏索引。框架的通用说明用仓库路径和提交引用。
-3. 记录每项状态在哪个宿主写入、允许进入哪些包。客户端和服务端同仓时，私有配置与密钥仍需隔离。
-4. 后续模板变化只影响新仓库。已有游戏自行选择迁移时机。
+```powershell
+if (Test-Path -LiteralPath MyGame) { throw '目标已有内容，请选择新目录' }
+Copy-Item -LiteralPath DDove/Templates/Game -Destination MyGame -Recurse -Force
+git init -b main MyGame
+py -3 DDove/Tools/workspace.py prepare MyGame
+py -3 DDove/Tools/workspace.py pin MyGame
+py -3 DDove/Tools/workspace.py check MyGame
+```
+
+打开 [游戏入口](Game/README.md)，填写 [游戏索引](Game/Wiki/index.md)，按功能使用 [模块模板](Game/Wiki/模块模板.md)。首次锁定只记录起点。在新仓库中检查文件并提交。后续按 [跨仓升级流程](../Wiki/工作目录.md) 维护。模板改动只影响新项目，已有游戏按需迁移。
