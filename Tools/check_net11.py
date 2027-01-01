@@ -3,12 +3,12 @@ import argparse
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 from xml.sax.saxutils import escape
 
 import dotnet11
 import godot
-import leanclr
 
 ROOT = godot.ROOT
 SMOKE = ROOT / "Framework/Tests/Smoke"
@@ -25,20 +25,6 @@ def run(cmd, cwd, env, markers=(), **kwargs):
     missing = [token for token in markers if token not in p.stdout]
     if p.returncode or "ERROR:" in p.stdout or missing:
         raise RuntimeError(f"Failed {cmd}, exit={p.returncode}, missing={missing}")
-
-
-def probe_lean(stage, env):
-    leanrun = leanclr.OUT / "bin/Release/leanrun.exe"
-    if not leanrun.is_file():
-        raise RuntimeError("Run py -3 Tools/leanclr.py first")
-    copy(leanclr.SRC / "src/tests/managed-net10" / leanclr.SMOKE, stage / "lean")
-    project = stage / "lean" / (leanclr.SMOKE + ".csproj")
-    text = project.read_text(encoding="utf-8-sig")
-    project.write_text(text.replace("net10.0", "net11.0"), encoding="utf-8")
-    run([dotnet11.EXE, "build", "-c", "Release", "-p:NuGetAudit=false"], project.parent, env)
-    output = project.parent / "bin/Release/net11.0"
-    bcl = dotnet11.HOME / "shared/Microsoft.NETCore.App" / dotnet11.RUNTIME
-    run([leanrun, "-l", output, "-l", bcl, leanclr.SMOKE], stage, env, ["ok!"])
 
 
 def probe_editor(editor, folder, env):
@@ -124,11 +110,11 @@ if __name__ == "__main__":
         parser.error("--test and --editor require --game")
     if (args.expect and not args.test) or (args.lean and args.game):
         parser.error("--expect requires --test, --lean runs separately")
-    env = dotnet11.install()
-    (ROOT / "Output").mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=ROOT / "Output", prefix="check11-") as temp:
-        if args.lean:
-            probe_lean(Path(temp), env)
-        else:
+    if args.lean:
+        subprocess.run([sys.executable, ROOT / "Framework/Adapters/LeanCLR.Net11/net11.py"], check=True)
+    else:
+        env = dotnet11.install()
+        (ROOT / "Output").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=ROOT / "Output", prefix="check11-") as temp:
             probe_clients(Path(temp), env, args.game, args.test, args.expect, args.editor)
-        print("DDOVE_NET11_OK")
+    print("DDOVE_NET11_OK")

@@ -1,0 +1,403 @@
+--- a/src/runtime/bcl/coreclr-net10/delegate.cpp
++++ b/src/runtime/bcl/coreclr-net10/delegate.cpp
+@@ -1,5 +1,6 @@
+ #include "managed_layouts.h"
+ #include "vm/delegate.h"
++#include "gc/gc_roots.h"
+ #include "vm/rt_managed_types.h"
+ #include "vm/method.h"
+ #include "vm/object.h"
+@@ -212,11 +213,10 @@
+ 
+ RtResultVoid Delegate::constructor_delegate(RtMulticastDelegate* del, RtObject* target, const metadata::RtMethodInfo* method) noexcept
+ {
+-    del->invocation_list = nullptr;
+-    del->invocation_count = 0;
+     auto& sub_del = del->dele;
+     sub_del.target = target;
+-    sub_del.method_base = nullptr;
++    sub_del.helper_object = nullptr;
++    sub_del.extra_data = 0;
+     set_target_method(&sub_del, method);
+     RET_VOID_OK();
+ }
+@@ -266,20 +266,17 @@
+     RtDelegate* temp_delegate_arr[1];
+     RtDelegate** del_arr;
+     size_t del_count;
+-    if (del->invocation_list != nullptr && Class::is_array_or_szarray(del->invocation_list->klass))
+-    {
+-        RtArray* invocation_array = reinterpret_cast<RtArray*>(del->invocation_list);
+-        del_arr = Array::get_array_data_start_as<RtDelegate*>(invocation_array);
+-        int32_t array_length = Array::get_array_length(invocation_array);
+-        int32_t invocation_count =
+-            del->invocation_count > 0 && del->invocation_count <= array_length ? static_cast<int32_t>(del->invocation_count) : array_length;
+-        del_count = static_cast<size_t>(invocation_count);
+-    }
+-    else if (del->invocation_list != nullptr)
+-    {
+-        temp_delegate_arr[0] = reinterpret_cast<RtDelegate*>(del->invocation_list);
+-        del_arr = temp_delegate_arr;
+-        del_count = 1;
++    auto* helper = del->dele.helper_object;
++    if (helper && Class::is_array_or_szarray(helper->klass))
++    {
++        const auto* element = Class::get_array_element_class(helper->klass);
++        RET_ERR_ON_FALSE(element && element->declaring_class == Class::get_corlib_types().cls_delegate && std::strcmp(element->name, "Wrapper") == 0,
++                         RtErr::BadImageFormat);
++        auto* array = reinterpret_cast<RtArray*>(helper);
++        const auto count = del->dele.extra_data;
++        RET_ERR_ON_FALSE(count > 0 && count <= Array::get_array_length(array), RtErr::BadImageFormat);
++        del_arr = Array::get_array_data_start_as<RtDelegate*>(array);
++        del_count = static_cast<size_t>(count);
+     }
+     else
+     {
+@@ -287,6 +284,25 @@
+         del_arr = temp_delegate_arr;
+         del_count = 1;
+     }
++
++    // The invoker replaces args[0] with each receiver. Keep the list alive
++    // across calls (including exceptions) even if a handler disconnects itself.
++    struct InvocationRoot
++    {
++        RtObject* list;
++
++        explicit InvocationRoot(RtObject* value) : list(value)
++        {
++            if (list)
++                gc::GcRoots::register_slot(&list);
++        }
++
++        ~InvocationRoot()
++        {
++            if (list)
++                gc::GcRoots::unregister_slot(&list);
++        }
++    } root(del_arr == temp_delegate_arr ? nullptr : helper);
+ 
+     int32_t delegate_param_count = method->parameter_count;
+     for (size_t i = 0; i < del_count; ++i)
+--- a/src/runtime/bcl/coreclr-net10/corlib.cpp
++++ b/src/runtime/bcl/coreclr-net10/corlib.cpp
+@@ -238,15 +238,17 @@
+         RET_ERR_ON_FAIL(initialize_fields(t.cls_runtimetype));
+         RET_ERR_ON_FALSE(get_instance_size_with_object_header(t.cls_runtimetype) == sizeof(RtReflectionType), RtErr::BadImageFormat);
+         RET_ERR_ON_FAIL(verify_field_layout(t.cls_delegate, "_target", native_field_offset(&RtDelegate::target), "System.Object"));
+-        RET_ERR_ON_FAIL(verify_field_layout(t.cls_delegate, "_methodBase", native_field_offset(&RtDelegate::method_base), "System.Object"));
++        RET_ERR_ON_FAIL(verify_field_layout(t.cls_delegate, "_helperObject", native_field_offset(&RtDelegate::helper_object), "System.Object"));
+         RET_ERR_ON_FAIL(verify_field_layout(t.cls_delegate, "_methodPtr", native_field_offset(&RtDelegate::method_ptr), "System.IntPtr"));
+         RET_ERR_ON_FAIL(verify_field_layout(t.cls_delegate, "_methodPtrAux", native_field_offset(&RtDelegate::method_ptr_aux), "System.IntPtr"));
++        RET_ERR_ON_FAIL(verify_field_layout(t.cls_delegate, "_extraData", native_field_offset(&RtDelegate::extra_data), "System.IntPtr"));
+         RET_ERR_ON_FAIL(initialize_fields(t.cls_delegate));
+         RET_ERR_ON_FALSE(get_instance_size_with_object_header(t.cls_delegate) == sizeof(RtDelegate), RtErr::BadImageFormat);
+-        RET_ERR_ON_FAIL(
+-            verify_field_layout(t.cls_multicastdelegate, "_invocationList", native_field_offset(&RtMulticastDelegate::invocation_list), "System.Object"));
+-        RET_ERR_ON_FAIL(
+-            verify_field_layout(t.cls_multicastdelegate, "_invocationCount", native_field_offset(&RtMulticastDelegate::invocation_count), "System.IntPtr"));
++        // Only the active prefix of Delegate.Wrapper[] is part of a multicast call.
++        DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, wrapper, find_nested_class_by_name(t.cls_delegate, "Wrapper", false));
++        RET_ERR_ON_FALSE(wrapper != nullptr && is_value_type(wrapper), RtErr::BadImageFormat);
++        RET_ERR_ON_FAIL(verify_field_layout(wrapper, "Value", RT_OBJECT_HEADER_SIZE, "System.Delegate"));
++        RET_ERR_ON_FALSE(get_instance_size_without_object_header(wrapper) == sizeof(RtDelegate*), RtErr::BadImageFormat);
+         RET_ERR_ON_FAIL(initialize_fields(t.cls_multicastdelegate));
+         RET_ERR_ON_FALSE(get_instance_size_with_object_header(t.cls_multicastdelegate) == sizeof(RtMulticastDelegate), RtErr::BadImageFormat);
+         RET_ERR_ON_FAIL(verify_field_layout(t.cls_reflection_method, "m_handle", native_field_offset(&RtReflectionMethod::method), "System.IntPtr"));
+--- a/src/runtime/bcl/coreclr-net10/managed_layouts.h
++++ b/src/runtime/bcl/coreclr-net10/managed_layouts.h
+@@ -208,18 +208,17 @@
+ // Delegate
+ struct RtDelegate : public RtObject
+ {
++    RtObject* helper_object;
+     RtObject* target;
+-    RtObject* method_base;
+     uintptr_t method_ptr;
+     uintptr_t method_ptr_aux;
++    intptr_t extra_data;
+ };
+ 
+ // Multicast delegate
+ struct RtMulticastDelegate
+ {
+     RtDelegate dele;
+-    RtObject* invocation_list;
+-    intptr_t invocation_count;
+ };
+ 
+ // Forward declaration for mono app domain
+--- a/src/runtime/bcl/coreclr-net10/marshal.cpp
++++ b/src/runtime/bcl/coreclr-net10/marshal.cpp
+@@ -231,26 +231,11 @@
+     {
+         RET_OK(nullptr);
+     }
+-    auto* md = reinterpret_cast<RtMulticastDelegate*>(delegate);
+-    RtDelegate* single = nullptr;
+-    if (md->invocation_list != nullptr && Class::is_array_or_szarray(md->invocation_list->klass))
+-    {
+-        auto invocation_array = reinterpret_cast<RtArray*>(md->invocation_list);
+-        const int32_t len = Array::get_array_length(invocation_array);
+-        if (len != 1)
+-        {
+-            RET_OK(nullptr);
+-        }
+-        single = *Array::get_array_data_start_as<RtDelegate*>(invocation_array);
+-    }
+-    else if (md->invocation_list != nullptr)
+-    {
+-        single = reinterpret_cast<RtDelegate*>(md->invocation_list);
+-    }
+-    else
+-    {
+-        single = &md->dele;
+-    }
++    if (delegate->helper_object && Class::is_array_or_szarray(delegate->helper_object->klass))
++    {
++        RET_OK(nullptr);
++    }
++    auto* single = delegate;
+     assert(single != nullptr);
+     const metadata::RtMethodInfo* target_method = Delegate::get_target_method(single);
+     assert(target_method != nullptr);
+--- a/src/runtime/bcl/coreclr-net10/icalls/system_delegate.cpp
++++ b/src/runtime/bcl/coreclr-net10/icalls/system_delegate.cpp
+@@ -77,12 +77,10 @@
+ 
+     // Copy the runtime-visible delegate fields. CoreLib may overwrite them after allocation.
+     new_del->dele.target = source->target;
+-    new_del->dele.method_base = source->method_base;
++    new_del->dele.helper_object = source->helper_object;
+     new_del->dele.method_ptr = source->method_ptr;
+     new_del->dele.method_ptr_aux = source->method_ptr_aux;
+-    auto source_multicast = reinterpret_cast<vm::RtMulticastDelegate*>(source);
+-    new_del->invocation_list = source_multicast->invocation_list;
+-    new_del->invocation_count = source_multicast->invocation_count;
++    new_del->dele.extra_data = source->extra_data;
+ 
+     RET_OK(new_del);
+ }
+--- a/src/runtime/bcl/coreclr-net10/intrinsics/system_runtimetype.cpp
++++ b/src/runtime/bcl/coreclr-net10/intrinsics/system_runtimetype.cpp
+@@ -9,6 +9,7 @@
+ #include "icalls/system_reflection_runtimepropertyinfo.h"
+ #include "metadata/module_def.h"
+ #include "vm/class.h"
++#include "vm/delegate.h"
+ #include "vm/reflection_method_slots.h"
+ #include "vm/customattribute.h"
+ #include "vm/field.h"
+@@ -770,7 +771,39 @@
+     RET_VOID_OK();
+ }
+ 
++// CoreCLR overlays RuntimeMethodInfoStub.m_value on differently ordered handle
++// fields. LeanCLR preserves metadata order, so use its checked handle resolver.
++static RtResultVoid method_info_value_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
++                                              interp::RtStackObject* ret) noexcept
++{
++    auto* obj = interp::EvalStackOp::get_param<vm::RtObject*>(params, 0);
++    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtMethodInfo*, handle, vm::Reflection::get_method_info_from_handle_arg(obj));
++    interp::EvalStackOp::set_return(ret, handle);
++    RET_VOID_OK();
++}
++
++// CoreLib already selects the last target for multicast delegates. Our method
++// pointer is LeanCLR metadata, never a CoreCLR MethodDesc.
++static RtResult<vm::RtReflectionMethod*> delegate_method(vm::RtDelegate* del) noexcept
++{
++    const auto* method = vm::Delegate::get_target_method(del);
++    RET_ERR_ON_FALSE(method != nullptr, RtErr::ArgumentNull);
++    return vm::Reflection::get_method_reflection_object(method, method->parent);
++}
++
++static RtResultVoid delegate_method_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
++                                            interp::RtStackObject* ret) noexcept
++{
++    auto* del = interp::EvalStackOp::get_param<vm::RtDelegate*>(params, 0);
++    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtReflectionMethod*, result, delegate_method(del));
++    interp::EvalStackOp::set_return(ret, result);
++    RET_VOID_OK();
++}
++
+ static vm::IntrinsicEntry s_intrinsic_entries_system_runtimetype[] = {
++    {"System.Delegate::GetMethodImplUncached()", (vm::IntrinsicFunction)&delegate_method, delegate_method_invoker},
++    {"System.IRuntimeMethodInfo::GetValue(System.IRuntimeMethodInfo)", (vm::IntrinsicFunction)&vm::Reflection::get_method_info_from_handle_arg,
++     method_info_value_invoker},
+     {"System.RuntimeType::GetField(System.String,System.Reflection.BindingFlags)", (vm::IntrinsicFunction)&SystemRuntimeType::get_field, get_field_invoker},
+     {"System.RuntimeType::GetMethods(System.Reflection.BindingFlags)", (vm::IntrinsicFunction)&SystemRuntimeType::get_methods, get_methods_invoker},
+     {"System.RuntimeType::GetProperties(System.Reflection.BindingFlags)", (vm::IntrinsicFunction)&SystemRuntimeType::get_properties, get_properties_invoker},
+--- a/src/runtime/bcl/coreclr-net10/pinvokes/coreclr_qcall.cpp
++++ b/src/runtime/bcl/coreclr-net10/pinvokes/coreclr_qcall.cpp
+@@ -6482,7 +6482,8 @@
+                                    "SECURITY_ATTRIBUTES*,System.IO.FileMode,System.Int32,System.IntPtr)",
+                                    nullptr, kernel32_create_file_private_ptr_invoker);
+     vm::PInvokes::register_pinvoke(".Kernel32::<CreateFilePrivate>g____PInvoke|63_0", nullptr, kernel32_create_file_private_ptr_invoker);
+-    vm::PInvokes::register_pinvoke("Interop/Kernel32::<DeleteFilePrivate>g____PInvoke|80_0(System.UInt16*)", nullptr, kernel32_delete_file_private_ptr_invoker);
++    vm::PInvokes::register_pinvoke("Interop/Kernel32::<DeleteFilePrivate>g____PInvoke|80_0(System.UInt16*)", nullptr,
++                                   kernel32_delete_file_private_ptr_invoker);
+     vm::PInvokes::register_pinvoke("Interop/Kernel32::<DeleteFilePrivate>g____PInvoke|80_0", nullptr, kernel32_delete_file_private_ptr_invoker);
+     vm::PInvokes::register_pinvoke("Kernel32::<DeleteFilePrivate>g____PInvoke|80_0(System.UInt16*)", nullptr, kernel32_delete_file_private_ptr_invoker);
+     vm::PInvokes::register_pinvoke("Kernel32::<DeleteFilePrivate>g____PInvoke|80_0", nullptr, kernel32_delete_file_private_ptr_invoker);
+@@ -7213,7 +7214,7 @@
+         delegate_find_method_handle_invoker);
+     vm::PInvokes::register_pinvoke("System.Delegate::FindMethodHandle", nullptr, delegate_find_method_handle_invoker);
+     vm::PInvokes::register_pinvoke("System.Delegate::<BindToMethodInfo>g____PInvoke|21_0", nullptr, delegate_bind_to_method_info_invoker);
+-    vm::PInvokes::register_pinvoke("System.Delegate::BindToMethodInfo", nullptr, delegate_bind_to_method_info_invoker);
++    // .NET 11 uses BindToMethodDetails. Do not bind by name to the incompatible .NET 10 ABI.
+     vm::PInvokes::register_pinvoke("System.RuntimeTypeHandle::ConstructName(System.Runtime.CompilerServices.QCallTypeHandle,System.TypeNameFormatFlags,System."
+                                    "Runtime.CompilerServices.StringHandleOnStack)",
+                                    nullptr, construct_runtime_type_name_invoker);
+--- a/src/runtime/CMakeLists.txt
++++ b/src/runtime/CMakeLists.txt
+@@ -27,9 +27,9 @@
+ set(LEANCLR_GC_ALGORITHM "MARK_SWEEP")
+ option(LEANCLR_GC_DEBUG "Enable GC debug (quarantine, allocation sites)" ON)
+ 
+-set(LEANCLR_BCL_ADAPTER "MONO" CACHE STRING "Managed BCL adapter: MONO or CORECLR_NET10")
+-set_property(CACHE LEANCLR_BCL_ADAPTER PROPERTY STRINGS MONO CORECLR_NET10)
+-if(NOT LEANCLR_BCL_ADAPTER MATCHES "^(MONO|CORECLR_NET10)$")
++set(LEANCLR_BCL_ADAPTER "MONO" CACHE STRING "Managed BCL adapter: MONO or CORECLR_NET11")
++set_property(CACHE LEANCLR_BCL_ADAPTER PROPERTY STRINGS MONO CORECLR_NET11)
++if(NOT LEANCLR_BCL_ADAPTER MATCHES "^(MONO|CORECLR_NET11)$")
+     message(FATAL_ERROR "Unsupported LEANCLR_BCL_ADAPTER: ${LEANCLR_BCL_ADAPTER}")
+ endif()
+ message(STATUS "LeanCLR composition: BCL=${LEANCLR_BCL_ADAPTER}, host=${LEANCLR_HOST}, force-portable=${LEANCLR_FORCE_PORTABLE}, threading=SINGLE")
+@@ -49,7 +49,7 @@
+     file(GLOB platform_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/platform/*.cpp")
+     list(APPEND host_sources ${platform_sources} "${CMAKE_CURRENT_LIST_DIR}/host/default_services.cpp" "${CMAKE_CURRENT_LIST_DIR}/host/default_allocation.cpp" "${CMAKE_CURRENT_LIST_DIR}/host/extended_services.cpp")
+ endif()
+-if(LEANCLR_BCL_ADAPTER STREQUAL "CORECLR_NET10")
++if(LEANCLR_BCL_ADAPTER STREQUAL "CORECLR_NET11")
+     file(GLOB_RECURSE bcl_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/bcl/coreclr-net10/*.cpp")
+ else()
+ file(GLOB_RECURSE bcl_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/bcl/mono/*.cpp")
+@@ -89,13 +89,13 @@
+ # final leanclr library, preserving the existing host-facing target and C ABI.
+ add_library(leanclr-core-objects OBJECT ${core_sources})
+ add_library(leanclr-host-objects OBJECT ${host_sources})
+-if(LEANCLR_BCL_ADAPTER STREQUAL "CORECLR_NET10")
++if(LEANCLR_BCL_ADAPTER STREQUAL "CORECLR_NET11")
+     set(bcl_target leanclr-bcl-coreclr-net10-objects)
+ else()
+     set(bcl_target leanclr-bcl-mono-objects)
+ endif()
+ add_library(${bcl_target} OBJECT ${bcl_sources})
+-if(LEANCLR_BCL_ADAPTER STREQUAL "CORECLR_NET10")
++if(LEANCLR_BCL_ADAPTER STREQUAL "CORECLR_NET11")
+     target_include_directories(${bcl_target} BEFORE PRIVATE "${CMAKE_CURRENT_LIST_DIR}/bcl/coreclr-net10")
+ endif()
+ set(layer_objects $<TARGET_OBJECTS:leanclr-core-objects> $<TARGET_OBJECTS:leanclr-host-objects> $<TARGET_OBJECTS:${bcl_target}>)
+@@ -113,8 +113,8 @@
+ endif()
+ function(leanclr_configure_target target)
+     target_include_directories(${target} PUBLIC "${CMAKE_CURRENT_LIST_DIR}")
+-    if(LEANCLR_BCL_ADAPTER STREQUAL "CORECLR_NET10")
+-        target_compile_definitions(${target} PUBLIC LEANCLR_BCL_CORECLR_NET10=1)
++    if(LEANCLR_BCL_ADAPTER STREQUAL "CORECLR_NET11")
++        target_compile_definitions(${target} PUBLIC LEANCLR_BCL_CORECLR_NET10=1 LEANCLR_BCL_CORECLR_NET11=1)
+     endif()
+     target_compile_features(${target} PUBLIC cxx_std_17)
+     set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+--- a/src/leanaot/LeanAOT/LeanAOT.csproj
++++ b/src/leanaot/LeanAOT/LeanAOT.csproj
+@@ -2,7 +2,7 @@
+ 
+   <PropertyGroup>
+     <OutputType>Exe</OutputType>
+-    <TargetFramework>net8.0</TargetFramework>
++    <TargetFramework>net11.0</TargetFramework>
+     <RollForward>LatestMajor</RollForward>
+     <ImplicitUsings>enable</ImplicitUsings>
+     <Nullable>disable</Nullable>
+--- a/src/leanaot/LeanAOT.Core/LeanAOT.Core.csproj
++++ b/src/leanaot/LeanAOT.Core/LeanAOT.Core.csproj
+@@ -1,7 +1,7 @@
+ ﻿<Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFramework>net8.0</TargetFramework>
++    <TargetFramework>net11.0</TargetFramework>
+     <ImplicitUsings>enable</ImplicitUsings>
+     <Nullable>disable</Nullable>
+   </PropertyGroup>
+--- a/src/leanaot/LeanAOT.GenerationPlan/LeanAOT.GenerationPlan.csproj
++++ b/src/leanaot/LeanAOT.GenerationPlan/LeanAOT.GenerationPlan.csproj
+@@ -1,7 +1,7 @@
+ ﻿<Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFramework>net8.0</TargetFramework>
++    <TargetFramework>net11.0</TargetFramework>
+     <ImplicitUsings>enable</ImplicitUsings>
+     <Nullable>disable</Nullable>
+   </PropertyGroup>
+--- a/src/leanaot/LeanAOT.ToCpp/LeanAOT.ToCpp.csproj
++++ b/src/leanaot/LeanAOT.ToCpp/LeanAOT.ToCpp.csproj
+@@ -1,7 +1,7 @@
+ ﻿<Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFramework>net8.0</TargetFramework>
++    <TargetFramework>net11.0</TargetFramework>
+     <ImplicitUsings>enable</ImplicitUsings>
+     <Nullable>disable</Nullable>
+   </PropertyGroup>
+--- a/src/leanaot/LeanAOT.ToCpp/MethodWriterBase.GcRoots.cs
++++ b/src/leanaot/LeanAOT.ToCpp/MethodWriterBase.GcRoots.cs
+@@ -5,7 +5,7 @@
+ {
+     partial class MethodWriterBase
+     {
+-        private bool IsNet10Profile => GlobalServices.Inst.RuntimeApiCatalog?.ProfileName == "coreclr-net10";
++        private bool IsNet10Profile => GlobalServices.Inst.RuntimeApiCatalog?.ProfileName == "coreclr-net11";
+         private bool HasRuntimeGcRoots => IsNet10Profile || GlobalServices.Inst.RuntimeApiCatalog?.ProfileName == "mono-4.5";
+         private readonly HashSet<string> _rootCapacityExpressions = new(StringComparer.Ordinal);
+         private bool _rootSnapshotSeen;
+--- a/src/leanaot/LeanAOT.ToCpp/RuntimeApiCatalog.cs
++++ b/src/leanaot/LeanAOT.ToCpp/RuntimeApiCatalog.cs
+@@ -233,10 +233,10 @@
+ 
+             if (string.IsNullOrWhiteSpace(profileName))
+             {
+-                var coreClrProfileDirectory = Path.Combine(runtimeApisRoot, "coreclr-net10");
++                var coreClrProfileDirectory = Path.Combine(runtimeApisRoot, "coreclr-net11");
+                 if (!Directory.Exists(coreClrProfileDirectory))
+                 {
+-                    throw new DirectoryNotFoundException($"Default runtime API profile 'coreclr-net10' was not found under: {runtimeApisRoot}");
++                    throw new DirectoryNotFoundException($"Default runtime API profile 'coreclr-net11' was not found under: {runtimeApisRoot}");
+                 }
+ 
+                 return coreClrProfileDirectory;
+--- a/src/leanaot/LeanAOT/Program.cs
++++ b/src/leanaot/LeanAOT/Program.cs
+@@ -158,7 +158,7 @@
+         [Option("leanaot-may-throw-exception-in-icall", Required = false, HelpText = "LeanAOT-only: enable may throw exception in icall (default off).")]
+         public bool LeanAotMayThrowExceptionInIcall { get; set; }
+ 
+-        [Option("leanaot-runtime-api-profile", Required = false, HelpText = "LeanAOT-only: runtime API profile to load. Defaults to LEANCLR_RUNTIME_API_PROFILE or coreclr-net10.")]
++        [Option("leanaot-runtime-api-profile", Required = false, HelpText = "LeanAOT-only: runtime API profile to load. Defaults to LEANCLR_RUNTIME_API_PROFILE or coreclr-net11.")]
+         public string LeanAotRuntimeApiProfile { get; set; }
+ 
+         [Option("leanaot-unity-version", Required = false, HelpText = "LeanAOT-only: Unity editor version string (e.g. 6000.0.4f1).")]
+--- a/src/leanaot/LeanAOT/runtime-apis/coreclr-net10/profile.json
++++ b/src/leanaot/LeanAOT/runtime-apis/coreclr-net10/profile.json
+@@ -1,5 +1,5 @@
+ {
+-  "name": "coreclr-net10",
++  "name": "coreclr-net11",
+   "coreLibraryModules": [
+     "System.Private.CoreLib",
+     "System.Runtime",
+--- a/src/tests/managed-net10/ManagedNet10.Smoke/ManagedNet10.Smoke.csproj
++++ b/src/tests/managed-net10/ManagedNet10.Smoke/ManagedNet10.Smoke.csproj
+@@ -2,7 +2,7 @@
+ 
+   <PropertyGroup>
+     <OutputType>Exe</OutputType>
+-    <TargetFramework>net10.0</TargetFramework>
++    <TargetFramework>net11.0</TargetFramework>
+     <ImplicitUsings>enable</ImplicitUsings>
+     <Nullable>enable</Nullable>
+     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
