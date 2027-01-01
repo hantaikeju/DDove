@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 READY = "LEANCLR_GODOT_READY backend=LeanCLR script_language=CSharpScript"
 SUCCESS = "DDOVE_GODOT_CSHARP_OK"
 LUBAN_SUCCESS = "DDOVE_LUBAN_OK"
+UI_SUCCESS = "DDOVE_UI_TWEEN_OK"
 ASSET_SUCCESS = "DDOVE_ASSET_OK res://Marker.tscn"
 CALLBACKS = ("UpdateScriptTrampolines", "CallViaTrampoline", "SetViaTrampoline",
              "GetViaTrampoline", "RaiseEventSignalViaTrampoline", "CallStaticWithTrampoline")
@@ -96,6 +97,8 @@ def verify_player(code, output, reject, assets=False, luban=False):
     if (code or "ERROR:" in output or READY not in lines or success not in lines
             or lines.index(READY) >= lines.index(success)):
         raise RuntimeError("LeanCLR did not run the C# scene successfully")
+    if assets and (UI_SUCCESS not in lines or not lines.index(READY) < lines.index(UI_SUCCESS) < lines.index(success)):
+        raise RuntimeError("UI tween checks did not run before the asset checks")
     callbacks = ("CallViaTrampoline", "FrameCallback", "OnGodotShuttingDown") if assets or luban else CALLBACKS
     for callback in callbacks:
         if "DDOVE_CALLBACK " + callback not in lines:

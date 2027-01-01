@@ -170,6 +170,8 @@ def main():
             projects.append(HERE.parent / "Luban/DDove.Luban.csproj")
             resources.append(sample / "Assets/Config/Tables.tres")
             sources = [HERE.parent / "Godot/Luban/LubanAssets.cs", *sorted((sample / "Generated/Luban").rglob("*.cs"))]
+        else:
+            sources = [HERE.parent / "Godot/UI/UITweens.cs"]
         for project in projects:
             run("dotnet", "build", project, "-c", "Release", "--nologo")
             libraries.append(project.parent / "bin/Release/net10.0" / (project.stem + ".dll"))

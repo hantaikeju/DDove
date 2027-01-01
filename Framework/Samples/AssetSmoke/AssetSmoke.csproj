@@ -7,4 +7,5 @@
   <ItemGroup>
     <ProjectReference Include="../../Adapters/Godot/Assets/DDove.Assets.csproj" />
   </ItemGroup>
+  <Import Project="../../Adapters/Godot/UI/UI.props" />
 </Project>

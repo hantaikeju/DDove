@@ -32,6 +32,7 @@ public partial class Main : Node
                 try { await pending; throw new Exception("Pending request survived shutdown"); }
                 catch (OperationCanceledException) { }
             }
+            UITweenChecks.Run(this);
             var host = new Node();
             AddChild(host);
             var assets = LocalAssets.Attach(host, "Smoke", catalog);

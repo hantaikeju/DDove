@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)UITweens.cs" Link="DDove/UITweens.cs" />
+  </ItemGroup>
+</Project>
