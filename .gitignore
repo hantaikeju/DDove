@@ -11,3 +11,6 @@ Output/
 .vs/
 .idea/
 *.user
+
+# Independent game repositories belong to the workspace only.
+/Projects/

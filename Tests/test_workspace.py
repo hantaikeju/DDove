@@ -14,8 +14,8 @@ class LayoutTests(unittest.TestCase):
         cls.addClassCleanup(tmp.cleanup)
         cls.base = Path(tmp.name)
         source = Path(__file__).resolve().parents[1]
-        cls.repo = cls.base / "DDove"
-        cls.game = cls.base / "Demo"
+        cls.repo = cls.base / "GodotLeanCLR"
+        cls.game = cls.repo / "Projects/Demo"
         cls.tool = cls.repo / "Tools/workspace.py"
         # Use tracked files only, excluding machine paths and any installed SDKs.
         names = subprocess.check_output(
@@ -47,6 +47,27 @@ class LayoutTests(unittest.TestCase):
         for name in ["Engine/Godot", "Engine/LeanCLR", "ThirdParty/Fantasy", "Output"]:
             self.assertTrue((self.repo / name).is_dir())
         self.assertTrue((self.game / "Output").is_dir())
+
+    def test_nested_game_is_owned_only_by_its_repo(self):
+        self.assertEqual(subprocess.check_output(
+            ["git", "ls-files", "Projects"], cwd=self.repo), b"")
+        subprocess.run(["git", "check-ignore", "-q", "Projects/Demo/AGENTS.md"],
+                       cwd=self.repo, check=True)
+        self.assertEqual(Path(subprocess.check_output(
+            ["git", "rev-parse", "--show-toplevel"], cwd=self.game,
+            text=True).strip()).resolve(), self.game.resolve())
+        self.lock.write_bytes(self.head)
+        subprocess.run([sys.executable, "../../Tools/workspace.py", "check", "."],
+                       cwd=self.game, capture_output=True, check=True)
+
+    def test_plain_directory_cannot_be_pinned(self):
+        with tempfile.TemporaryDirectory(dir=self.game.parent) as folder:
+            lock = Path(folder) / "DDove.lock"
+            lock.write_bytes(b"")
+            result = subprocess.run([sys.executable, str(self.tool), "pin", folder],
+                                    capture_output=True, cwd=self.repo)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(lock.read_bytes(), b"")
 
     def test_pin_and_drift(self):
         self.execute("pin")

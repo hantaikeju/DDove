@@ -38,13 +38,21 @@ def main():
         parser.error("pin 需要指定游戏路径")
     repository(ROOT)
     if game:
-        if game.is_relative_to(ROOT) or ROOT.is_relative_to(game):
-            raise ValueError("框架和游戏需要独立工作目录")
+        if ROOT.is_relative_to(game):
+            raise ValueError("不能把框架仓库或它的父目录当作游戏")
+        if game.is_relative_to(ROOT):
+            if game.parent != ROOT / "Projects":
+                raise ValueError("框架内的游戏应放在 Projects/<游戏名>")
+            relative = game.relative_to(ROOT).as_posix()
+            if git(ROOT, "ls-files", "--", relative):
+                raise ValueError("游戏内容已被外层 Git 跟踪，请检查仓库边界")
+            if not git(ROOT, "check-ignore", "--", relative):
+                raise ValueError("外层 Git 应忽略 Projects 目录")
         repository(game)
         if not (game / "DDove.lock").is_file() or (game / "DDove.lock").is_symlink():
             raise ValueError("只操作已有常规 DDove.lock 文件的游戏仓库")
     if args.action == "prepare":
-        targets = [ROOT / name for name in (*UPSTREAM, "Output")]
+        targets = [ROOT / name for name in (*UPSTREAM, "Output", "Projects")]
         if game:
             targets.append(game / "Output")
         for path in targets:
