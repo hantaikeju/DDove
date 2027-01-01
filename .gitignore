@@ -1,0 +1,6 @@
+.local/
+.obsidian/
+__pycache__/
+*.pyc
+Output/
+**/.godot/
