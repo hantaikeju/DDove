@@ -158,6 +158,7 @@ def main():
     args = parser.parse_args()
     if os.name != "nt":
         raise SystemExit("This smoke player targets Windows x64")
+    leanclr.select_compatibility_sdk()
     os.environ["PYTHONUTF8"] = "1"
     os.environ["PYTHONPATH"] = str(ROOT / ".local/scons")
     run(PYTHON, "-c", "import SCons, zstandard")

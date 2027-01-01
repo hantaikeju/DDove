@@ -17,6 +17,7 @@ def build(project):
 
 def main():
     api = godot.install().parent / "GodotSharp/Api/Debug/GodotSharp.dll"
+    targets = godot.ROOT / "Framework/Adapters/DDove.Runtime.props"
     props = godot.ROOT / "Framework/Adapters/Godot/UI/UI.props"
     with tempfile.TemporaryDirectory(prefix="DDove UI ") as tmp:
         project = Path(tmp)
@@ -25,6 +26,7 @@ def main():
     <TargetFramework>net10.0</TargetFramework>
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
   </PropertyGroup>
+  <Import Project="{escape(targets.as_posix())}" />
   <ItemGroup>
     <Reference Include="GodotSharp" HintPath="{escape(api.as_posix())}" />
   </ItemGroup>

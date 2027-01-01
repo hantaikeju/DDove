@@ -5,6 +5,7 @@
     <IsRoslynComponent>true</IsRoslynComponent>
     <RoslynDir>$(MSBuildToolsPath)/Roslyn/bincore</RoslynDir>
   </PropertyGroup>
+  <Import Project="../../../DDove.Runtime.props" />
   <ItemGroup>
     <Reference Include="Microsoft.CodeAnalysis" HintPath="$(RoslynDir)/Microsoft.CodeAnalysis.dll" Private="false" />
     <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(RoslynDir)/Microsoft.CodeAnalysis.CSharp.dll" Private="false" />

@@ -3,6 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssetSystemRoot>../../../../ThirdParty/GameFrameX.AssetSystem</AssetSystemRoot>
   </PropertyGroup>
+  <Import Project="../../DDove.Runtime.props" />
   <ItemGroup>
     <PackageReference Include="GodotSharp" Version="4.8.0" />
     <Compile Include="$(AssetSystemRoot)/Runtime/**/*.cs"

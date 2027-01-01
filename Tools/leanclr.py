@@ -29,6 +29,21 @@ def cmake_path():
     return paths[0]
 
 
+def select_compatibility_sdk():
+    """Isolate the published player's compiler, hostfxr and runtime from the editor."""
+    root = Path(os.environ.get("DDOVE_LEAN_DOTNET", os.path.join(os.environ["ProgramFiles"], "dotnet")))
+    if not (root / "dotnet.exe").is_file():
+        raise SystemExit("Set DDOVE_LEAN_DOTNET to the .NET 10 installation directory")
+    for key in ("DOTNET_HOST_PATH", "MSBuildSDKsPath", "DOTNET_ROLL_FORWARD", "DDoveUseNet11"):
+        os.environ.pop(key, None)
+    os.environ.update(DOTNET_ROOT=str(root), DOTNET_ROOT_X64=str(root), DDoveLeanCLR="1",
+                      PATH=str(root) + os.pathsep + os.environ["PATH"])
+    sdk = subprocess.check_output(["dotnet", "--version"], cwd=ROOT, text=True).strip()
+    if not sdk.startswith("10."):
+        raise SystemExit(f"LeanCLR requires SDK 10, found {sdk}. Set DDOVE_LEAN_DOTNET to an isolated SDK 10.")
+    print(f"DDove LeanCLR compatibility: SDK {sdk}, CoreLib {BCL}", flush=True)
+
+
 def runtime_dir():
     runtimes = subprocess.check_output(["dotnet", "--list-runtimes"], text=True)
     for line in runtimes.splitlines():
@@ -45,6 +60,7 @@ def main():
         raise SystemExit("This build procedure targets Windows x64")
     if not (SRC / "src/tools/leanrun/CMakeLists.txt").is_file():
         raise SystemExit("Run git submodule update --init --depth 1 Engine/LeanCLR")
+    select_compatibility_sdk()
     runtime = runtime_dir()
     cmake = cmake_path()
     subprocess.run([cmake, "-S", SRC / "src/tools/leanrun", "-B", OUT, "-A", "x64",

@@ -3,4 +3,5 @@
     <TargetFramework>net10.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
+  <Import Project="../../../Adapters/DDove.Runtime.props" />
 </Project>

@@ -4,6 +4,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LubanRoot>../../../ThirdParty/Luban.Runtime</LubanRoot>
   </PropertyGroup>
+  <Import Project="../DDove.Runtime.props" />
   <ItemGroup>
     <Compile Include="$(LubanRoot)/Runtime/BeanBase.cs;$(LubanRoot)/Runtime/ByteBuf.cs;$(LubanRoot)/Runtime/StringUtil.cs" />
     <None Include="$(LubanRoot)/LICENSE" Link="Luban-LICENSE.txt"

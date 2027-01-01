@@ -4,6 +4,7 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <Import Project="../../../Adapters/DDove.Runtime.props" />
   <ItemGroup>
     <ProjectReference Include="../../../Adapters/Godot/Assets/DDove.Assets.csproj" />
   </ItemGroup>
