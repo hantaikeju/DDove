@@ -38,8 +38,10 @@ def probe_editor(editor, folder, env):
     print("DDOVE_EDITOR_BUILD_OK")
 
 
-def probe_clients(stage, env, game, test, expect, build_editor):
+def probe_clients(stage, env, game, test, expect, build_editor, runtime=dotnet11.RUNTIME):
     editor = godot.install()
+    if subprocess.check_output([editor, "--headless", "--version"], env=env, text=True).strip() != godot.VERSION:
+        raise RuntimeError("Godot editor version mismatch")
     for adapter in ("Godot", "Luban"):
         copy(ROOT / "Framework/Adapters" / adapter, stage / "Framework/Adapters" / adapter)
     props = "Framework/Adapters/DDove.Runtime.props"
@@ -80,9 +82,9 @@ def probe_clients(stage, env, game, test, expect, build_editor):
             pos = text.index("{", text.index("void _Ready()")) + 1
             trace = '\n        GD.Print("DDOVE_RUNTIME_", System.Environment.Version);'
             script.write_text(text[:pos] + trace + text[pos:], encoding="utf-8")
-            markers.append("DDOVE_RUNTIME_" + dotnet11.RUNTIME)
+            markers.append("DDOVE_RUNTIME_" + runtime)
         for mode in ("ExportRelease", "Debug"):
-            run([dotnet11.EXE, "build", proj, "-c", mode, "--nologo"], folder, env)
+            run([Path(env["DOTNET_ROOT"]) / "dotnet.exe", "build", proj, "-c", mode, "--nologo"], folder, env)
         if markers:
             run([editor, "--headless", "--path", folder, "--quit-after", "240"], folder, env, markers)
             continue
