@@ -14,3 +14,7 @@
 	path = ThirdParty/GameFrameX.AssetSystem
 	url = https://github.com/GameFrameX/com.gameframex.godot.assetsystem.git
 	shallow = true
+[submodule "ThirdParty/Luban.Runtime"]
+	path = ThirdParty/Luban.Runtime
+	url = https://github.com/focus-creative-games/luban_unity.git
+	shallow = true
