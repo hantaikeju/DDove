@@ -7,8 +7,8 @@ using Godot;
 
 namespace DDove.Assets;
 
-/// <summary>One main-thread owner per game. Tick once per frame and dispose on exit.</summary>
-public sealed class LocalAssets : IDisposable
+/// <summary>One main-thread owner per game. Prefer Attach for automatic lifecycle management.</summary>
+public sealed partial class LocalAssets : IDisposable
 {
     private readonly HashSet<TaskCompletionSource<bool>> _pending = new();
     private readonly HashSet<AssetHandle> _handles = new();
@@ -114,6 +114,7 @@ public sealed class LocalAssets : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        DetachNodes();
         if (!_ticking) Shutdown();
     }
 

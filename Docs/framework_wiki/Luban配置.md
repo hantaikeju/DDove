@@ -56,7 +56,7 @@ py -3 Tools/luban.py Projects/Game --target server
 <Import Project="../../../Framework/Adapters/Godot/Luban/Luban.props" />
 ```
 
-引用 `DDove.Configuration`，在已有的 [LocalAssets 地址表](资源管理.md) 中加入 `[LubanAssets.Address] = LubanAssets.Path`。默认地址 `cfg.tables` 映射到 `res://Assets/Config/Tables.tres`。每帧驱动一次 `Tick()`。在启动阶段调用以下代码，按需要将结果传给业务系统。
+引用 `DDove.Configuration`，在已有的 [LocalAssets 地址表](资源管理.md) 中加入 `[LubanAssets.Address] = LubanAssets.Path`。默认地址 `cfg.tables` 映射到 `res://Assets/Config/Tables.tres`。通过 `LocalAssets.Attach` 创建资源包后，框架自动驱动加载和退出清理。在启动阶段调用以下代码，按需要将结果传给业务系统。
 
 ```csharp
 var tables = await assets.LoadTablesAsync(read => new cfg.Tables(read));

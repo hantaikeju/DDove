@@ -48,7 +48,8 @@ def stage(out, spec, bcl, sample, game):
     if name in ("AssetSmoke", "LubanSmoke"):
         roots.append(build / "managed/Gameplay/bin/Release/net10.0/DDove.Assets.dll")
     if name == "AssetSmoke":
-        shutil.copyfile(sample / "Marker.tscn", game / "Marker.tscn")
+        for file in ("Marker.tscn", "Icon.tres", "Badge.tres"):
+            shutil.copyfile(sample / file, game / file)
     if name == "LubanSmoke":
         roots.append(build / "managed/Gameplay/bin/Release/net10.0/DDove.Luban.dll")
         config = Path("Assets/Config/Tables.tres")
