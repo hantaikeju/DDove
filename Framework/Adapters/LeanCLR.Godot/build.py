@@ -90,7 +90,12 @@ def prepare(spec, patch, table, libraries, sources, resources):
         anchor = '<Reference Include="DemoLogic">'
         refs = [f'<Reference Include="{dll.stem}"><HintPath>{dll.as_posix()}</HintPath></Reference>'
                 for dll in libraries]
-        refs.extend(f'<Compile Include="{path.as_posix()}" />' for path in sources)
+        for path in sources:
+            if path.suffix == ".props":
+                refs.append('</ItemGroup><PropertyGroup><DDoveUISceneRoot>{args.sample.as_posix()}</DDoveUISceneRoot>'
+                            f'</PropertyGroup><Import Project="{path.as_posix()}" /><ItemGroup>')
+            else:
+                refs.append(f'<Compile Include="{path.as_posix()}" />')
         changes.append((anchor, "".join(refs) + anchor, 1))
         marker = "inputs.append(ROOT / 'managed/DemoLogic/Motion.cs')"
         files = [p.as_posix() for p in libraries + sources + resources]
@@ -171,7 +176,10 @@ def main():
             resources.append(sample / "Assets/Config/Tables.tres")
             sources = [HERE.parent / "Godot/Luban/LubanAssets.cs", *sorted((sample / "Generated/Luban").rglob("*.cs"))]
         else:
-            sources = [HERE.parent / "Godot/UI/UITweens.cs"]
+            ui = HERE.parent / "Godot/UI"
+            sources = [ui / "UI.props"]
+            resources.extend([ui / "UITweens.cs", ui / "Generator/SceneBindings.cs",
+                              ui / "Generator/DDove.UI.Generator.csproj"])
         for project in projects:
             run("dotnet", "build", project, "-c", "Release", "--nologo")
             libraries.append(project.parent / "bin/Release/net10.0" / (project.stem + ".dll"))

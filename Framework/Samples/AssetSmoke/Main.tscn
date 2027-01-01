@@ -4,3 +4,19 @@
 
 [node name="Main" type="Node"]
 script = ExtResource("1")
+
+[node name="Left" type="Control" parent="."]
+
+[node name="Button" type="Button" parent="Left"]
+text = "left"
+
+[node name="Right" type="Control" parent="."]
+
+[node name="Button" type="Button" parent="Right"]
+text = "right"
+
+[node name="Button2" type="Button" parent="Right"]
+text = "second"
+
+[node name="标题" type="Label" parent="."]
+text = "text"

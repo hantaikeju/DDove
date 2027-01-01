@@ -1,5 +1,12 @@
 <Project>
+  <PropertyGroup>
+    <DDoveUISceneRoot Condition="'$(DDoveUISceneRoot)' == ''">$(MSBuildProjectDirectory)</DDoveUISceneRoot>
+  </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)UITweens.cs" Link="DDove/UITweens.cs" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Generator/DDove.UI.Generator.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" Private="false" />
+    <AdditionalFiles Include="$(DDoveUISceneRoot)/**/*.tscn"
+                     Exclude="$(DDoveUISceneRoot)/.godot/**;$(DDoveUISceneRoot)/addons/**;$(DDoveUISceneRoot)/bin/**;$(DDoveUISceneRoot)/obj/**" />
   </ItemGroup>
 </Project>

@@ -64,10 +64,11 @@ class PlayerTests(unittest.TestCase):
 
     def test_asset_player_requires_clean_shutdown(self):
         lines = [player.READY, "DDOVE_CALLBACK CallViaTrampoline", "DDOVE_CALLBACK FrameCallback",
-                 player.UI_SUCCESS, player.ASSET_SUCCESS, "DDOVE_CALLBACK OnGodotShuttingDown"]
+                 player.BINDINGS_SUCCESS, player.UI_SUCCESS, player.ASSET_SUCCESS, "DDOVE_CALLBACK OnGodotShuttingDown"]
         output = "\n".join(lines)
         player.verify_player(0, output, False, assets=True)
         for code, log in [(3221225477, output), (0, "\n".join(lines[:-1])),
+                          (0, output.replace(player.BINDINGS_SUCCESS, "")),
                           (0, output.replace(player.UI_SUCCESS, "")),
                           (0, output.replace(player.ASSET_SUCCESS, player.SUCCESS)), (0, output + "\nERROR: load")]:
             with self.subTest(code=code, log=log), self.assertRaises(RuntimeError):

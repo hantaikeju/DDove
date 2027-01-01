@@ -16,6 +16,7 @@ def verify(editor, expected, *args):
                             encoding="utf-8", errors="replace", timeout=60)
     print(result.stdout)
     if (result.returncode or "ERROR:" in result.stdout
+            or "DDOVE_UI_BINDINGS_OK" not in result.stdout.splitlines()
             or "DDOVE_UI_TWEEN_OK" not in result.stdout.splitlines()
             or f"DDOVE_ASSET_OK res://{expected}" not in result.stdout.splitlines()):
         raise RuntimeError(f"Asset check failed for {expected} (exit {result.returncode})")
