@@ -9,6 +9,8 @@ import tempfile
 import urllib.request
 import zipfile
 
+import sdk_env
+
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "11.0.101"
 RUNTIME = "11.0.1"
@@ -60,11 +62,8 @@ def install():
             verify_layout(stage)
             shutil.move(stage, HOME)
     verify_layout(HOME)
-    env = dict(os.environ, DOTNET_ROOT=str(HOME), DOTNET_ROOT_X64=str(HOME),
-               PATH=str(HOME) + os.pathsep + os.environ["PATH"], DOTNET_NOLOGO="1",
-               DOTNET_CLI_TELEMETRY_OPTOUT="1", DDoveUseNet11="1", DOTNET_CLI_UI_LANGUAGE="en-US")
-    for key in ("DDoveLeanCLR", "DOTNET_HOST_PATH", "MSBuildSDKsPath", "DOTNET_ROLL_FORWARD"):
-        env.pop(key, None)
+    env = sdk_env.isolated(HOME)
+    env.update(DOTNET_NOLOGO="1", DOTNET_CLI_TELEMETRY_OPTOUT="1", DDoveUseNet11="1")
     actual = subprocess.check_output([EXE, "--version"], env=env, cwd=ROOT, text=True).strip()
     if actual != VERSION:
         raise SystemExit(f"Expected {VERSION}, found {actual}")

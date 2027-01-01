@@ -6,6 +6,8 @@ import re
 import shutil
 import subprocess
 
+import sdk_env
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "Engine/LeanCLR"
 OUT = ROOT / "Output/LeanCLR"
@@ -29,18 +31,23 @@ def cmake_path():
     return paths[0]
 
 
-def select_compatibility_sdk():
-    """Isolate the published player's compiler, hostfxr and runtime from the editor."""
+def sdk10_environment():
+    """Resolve SDK 10 independently of the launching editor or terminal."""
     root = Path(os.environ.get("DDOVE_LEAN_DOTNET", os.path.join(os.environ["ProgramFiles"], "dotnet")))
     if not (root / "dotnet.exe").is_file():
         raise SystemExit("Set DDOVE_LEAN_DOTNET to the .NET 10 installation directory")
-    for key in ("DOTNET_HOST_PATH", "MSBuildSDKsPath", "DOTNET_ROLL_FORWARD", "DDoveUseNet11"):
-        os.environ.pop(key, None)
-    os.environ.update(DOTNET_ROOT=str(root), DOTNET_ROOT_X64=str(root), DDoveLeanCLR="1",
-                      PATH=str(root) + os.pathsep + os.environ["PATH"])
-    sdk = subprocess.check_output(["dotnet", "--version"], cwd=ROOT, text=True).strip()
+    env = sdk_env.isolated(root)
+    sdk = subprocess.check_output([root / "dotnet.exe", "--version"], cwd=ROOT, env=env, text=True).strip()
     if not sdk.startswith("10."):
         raise SystemExit(f"LeanCLR requires SDK 10, found {sdk}. Set DDOVE_LEAN_DOTNET to an isolated SDK 10.")
+    return env, sdk
+
+
+def select_compatibility_sdk():
+    """Isolate the published player's compiler, hostfxr and runtime from the editor."""
+    env, sdk = sdk10_environment()
+    sdk_env.activate(env)
+    os.environ["DDoveLeanCLR"] = "1"
     print(f"DDove LeanCLR compatibility: SDK {sdk}, CoreLib {BCL}", flush=True)
 
 

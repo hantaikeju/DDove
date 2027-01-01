@@ -24,6 +24,16 @@ internal sealed class Program
         Action<int> first = receiver.Add;
         Check(first.Target == receiver && first == receiver.Add, "bound target and equality");
         Check(first.Method.Name == nameof(Add), "delegate method");
+        var rebound = (Action<int>)Delegate.CreateDelegate(typeof(Action<int>), receiver, first.Method);
+        rebound(7);
+        Check(receiver._sum == 7 && rebound == first, "reflection binding");
+        receiver._sum = 0;
+        Func<int, int> twice = Twice;
+        Check(twice.Method.CreateDelegate<Func<int, int>>()(21) == 42, "static binding");
+        Check(Delegate.CreateDelegate(typeof(Action<string>), receiver, first.Method, false) == null,
+              "reject incompatible delegate");
+        var callbacks = new Dictionary<Action<int>, int> { [first] = 42 };
+        Check(callbacks[receiver.Add] == 42 && first != new Action<int>(source.Add), "delegate hashing");
         int captured = 0;
         Action<int> second = n => captured += n;
         source.Changed += first;
@@ -31,6 +41,7 @@ internal sealed class Program
         source.Changed += receiver.Add;
         var snapshot = source.Changed!;
         source.Changed -= receiver.Add;
+        Check(snapshot.GetHashCode() == ((Action<int>)snapshot.Clone()).GetHashCode(), "multicast hashing");
         Check(snapshot.GetInvocationList().Length == 3 && source.Changed!.GetInvocationList().Length == 2,
               "immutable multicast list");
         GC.Collect();

@@ -13,6 +13,7 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "Tools"))
 import dotnet11
 import leanclr
+import sdk_env
 
 REV = "7d98994f7954ed637d7a47e9c851170239643353"
 SHA = "7a814fec49febc8ab284bfebc59c4cc4bd0cdda9786099012937b86944a99d44"
@@ -24,9 +25,7 @@ PROFILE = "coreclr-net11"
 def select_sdk():
     env = dotnet11.install()
     env.update(DDoveLeanCLR="1", DDoveLeanTarget=TFM)
-    for key in ("DOTNET_HOST_PATH", "MSBuildSDKsPath", "DOTNET_ROLL_FORWARD"):
-        os.environ.pop(key, None)
-    os.environ.update({k: v for k, v in env.items() if os.environ.get(k) != v})
+    sdk_env.activate(env)
     bcl = dotnet11.HOME / "shared/Microsoft.NETCore.App" / dotnet11.RUNTIME
     if hashlib.sha256((bcl / "System.Private.CoreLib.dll").read_bytes()).hexdigest() != SHA:
         raise SystemExit("Expected the pinned .NET 11.0.1 Windows x64 CoreLib")
@@ -50,7 +49,8 @@ def prepare():
         raise SystemExit("Unexpected LeanCLR checkout. Review the .NET 11 adapter before upgrading.")
     patch = (HERE / "runtime.patch").read_text(encoding="utf-8").encode()
     mapping = (HERE / "pinvokes.json").read_text(encoding="utf-8")
-    key = hashlib.sha256(REV.encode() + patch + mapping.encode()).hexdigest()[:12]
+    recipe = Path(__file__).read_text(encoding="utf-8").encode()
+    key = hashlib.sha256(REV.encode() + patch + mapping.encode() + recipe).hexdigest()[:12]
     folder = OUT / key
     src = folder / "source"
     marker = folder / "source.sha256"
@@ -81,6 +81,20 @@ def prepare():
         qcall.write_text(text, encoding="utf-8", newline="\n")
         profiles = stage / "src/leanaot/LeanAOT/runtime-apis"
         (profiles / "coreclr-net10").rename(profiles / PROFILE)
+        catalog = profiles / PROFILE / "runtime-implemented.json"
+        names = catalog.read_text(encoding="utf-8")
+        for old, new in json.loads(mapping).items():
+            names = names.replace(old, new)
+        entries = [name for name in json.loads(names) if not name.startswith((
+            "System.Delegate::<BindToMethodInfo>", "System.Delegate::BindToMethodInfo",
+            "System.Delegate::FindMethodHandle"))]
+        entries.extend([
+            "System.IRuntimeMethodInfo::GetValue(System.IRuntimeMethodInfo)",
+            "System.Delegate::BindToMethodInfo(System.Object,System.IRuntimeMethodInfo,System.RuntimeType,System.DelegateBindingFlags)",
+            "System.Delegate::GetMethodDesc(System.Runtime.CompilerServices.ObjectHandleOnStack)",
+            "System.Delegate::CreateMethodInfo(System.Runtime.CompilerServices.MethodDesc*,System.Runtime.CompilerServices.ObjectHandleOnStack)",
+        ])
+        catalog.write_text(json.dumps(sorted(set(entries)), indent=2) + "\n", encoding="utf-8", newline="\n")
         folder.mkdir()
         stage.rename(src)
         marker.write_text(digest_tree(src))

@@ -180,15 +180,16 @@
  }
 --- a/src/runtime/bcl/coreclr-net10/intrinsics/system_runtimetype.cpp
 +++ b/src/runtime/bcl/coreclr-net10/intrinsics/system_runtimetype.cpp
-@@ -9,6 +9,7 @@
+@@ -9,6 +9,8 @@
  #include "icalls/system_reflection_runtimepropertyinfo.h"
  #include "metadata/module_def.h"
  #include "vm/class.h"
 +#include "vm/delegate.h"
++#include "metadata/metadata_compare.h"
  #include "vm/reflection_method_slots.h"
  #include "vm/customattribute.h"
  #include "vm/field.h"
-@@ -770,7 +771,39 @@
+@@ -770,7 +772,56 @@
      RET_VOID_OK();
  }
  
@@ -203,26 +204,43 @@
 +    RET_VOID_OK();
 +}
 +
-+// CoreLib already selects the last target for multicast delegates. Our method
-+// pointer is LeanCLR metadata, never a CoreCLR MethodDesc.
-+static RtResult<vm::RtReflectionMethod*> delegate_method(vm::RtDelegate* del) noexcept
++// The .NET 11 QCall now takes MethodTables and returns CoreCLR-specific
++// BindToMethodDetails. Bind at its managed caller, after CoreLib checks the
++// delegate type. Only exact static and closed-instance signatures are supported.
++static RtResult<bool> bind_method(vm::RtMulticastDelegate* del, vm::RtObject* target, vm::RtObject* info) noexcept
 +{
-+    const auto* method = vm::Delegate::get_target_method(del);
-+    RET_ERR_ON_FALSE(method != nullptr, RtErr::ArgumentNull);
-+    return vm::Reflection::get_method_reflection_object(method, method->parent);
++    RET_ERR_ON_FALSE(del && info, RtErr::ArgumentNull);
++    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtMethodInfo*, method, vm::Reflection::get_method_info_from_handle_arg(info));
++    if (vm::Method::contains_not_instantiated_generic_param(method) || vm::Method::is_instance(method) != (target != nullptr) ||
++        (target && !vm::Object::is_inst(target, method->parent)))
++        RET_OK(false);
++    auto* klass = const_cast<metadata::RtClass*>(del->dele.klass);
++    RET_ERR_ON_FAIL(vm::Class::initialize_methods(klass));
++    const auto* invoke = vm::Method::find_matched_method_in_class_by_name_and_signature(klass, "Invoke", method->parameters, method->parameter_count);
++    if (!invoke || !metadata::MetadataCompare::is_typesig_equal_ignore_attrs(invoke->return_type, method->return_type, false))
++        RET_OK(false);
++    if (target && !vm::Method::is_devirtualed(method))
++    {
++        UNWRAP_OR_RET_ERR_ON_FAIL(method, vm::Method::get_virtual_method_impl(target, method));
++    }
++    RET_ERR_ON_FAIL(vm::Delegate::constructor_delegate(del, target, method));
++    RET_OK(true);
 +}
 +
-+static RtResultVoid delegate_method_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
-+                                            interp::RtStackObject* ret) noexcept
++static RtResultVoid bind_method_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
++                                        interp::RtStackObject* ret) noexcept
 +{
-+    auto* del = interp::EvalStackOp::get_param<vm::RtDelegate*>(params, 0);
-+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtReflectionMethod*, result, delegate_method(del));
-+    interp::EvalStackOp::set_return(ret, result);
++    auto* del = interp::EvalStackOp::get_param<vm::RtMulticastDelegate*>(params, 0);
++    auto* target = interp::EvalStackOp::get_param<vm::RtObject*>(params, 1);
++    auto* info = interp::EvalStackOp::get_param<vm::RtObject*>(params, 2);
++    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, bound, bind_method(del, target, info));
++    interp::EvalStackOp::set_return(ret, bound);
 +    RET_VOID_OK();
 +}
 +
  static vm::IntrinsicEntry s_intrinsic_entries_system_runtimetype[] = {
-+    {"System.Delegate::GetMethodImplUncached()", (vm::IntrinsicFunction)&delegate_method, delegate_method_invoker},
++    {"System.Delegate::BindToMethodInfo(System.Object,System.IRuntimeMethodInfo,System.RuntimeType,System.DelegateBindingFlags)",
++     (vm::IntrinsicFunction)&bind_method, bind_method_invoker},
 +    {"System.IRuntimeMethodInfo::GetValue(System.IRuntimeMethodInfo)", (vm::IntrinsicFunction)&vm::Reflection::get_method_info_from_handle_arg,
 +     method_info_value_invoker},
      {"System.RuntimeType::GetField(System.String,System.Reflection.BindingFlags)", (vm::IntrinsicFunction)&SystemRuntimeType::get_field, get_field_invoker},
@@ -230,7 +248,97 @@
      {"System.RuntimeType::GetProperties(System.Reflection.BindingFlags)", (vm::IntrinsicFunction)&SystemRuntimeType::get_properties, get_properties_invoker},
 --- a/src/runtime/bcl/coreclr-net10/pinvokes/coreclr_qcall.cpp
 +++ b/src/runtime/bcl/coreclr-net10/pinvokes/coreclr_qcall.cpp
-@@ -6482,7 +6482,8 @@
+@@ -4510,67 +4510,30 @@
+     RET_VOID_OK();
+ }
+ 
+-RtResultVoid delegate_find_method_handle_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
++// A MethodDesc is an opaque identity to CoreLib. In this interpreter it is the
++// same metadata pointer used by RuntimeMethodHandleInternal and reflection.
++RtResultVoid delegate_get_method_desc_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
++                                              interp::RtStackObject* ret) noexcept
++{
++    auto slot = interp::EvalStackOp::get_param<vm::RtDelegate**>(params, 0);
++    RET_ERR_ON_FALSE(slot && *slot, RtErr::ArgumentNull);
++    auto* del = *slot;
++    RET_ERR_ON_FALSE(!del->helper_object || !vm::Class::is_array_or_szarray(del->helper_object->klass), RtErr::NotSupported);
++    const auto* method = vm::Delegate::get_target_method(del);
++    RET_ERR_ON_FALSE(method != nullptr, RtErr::ArgumentNull);
++    interp::EvalStackOp::set_return(ret, method);
++    RET_VOID_OK();
++}
++
++RtResultVoid delegate_create_method_info_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                                  interp::RtStackObject*) noexcept
+ {
+-    auto delegate_slot = interp::EvalStackOp::get_param<vm::RtObject**>(params, 0);
+-    auto method_info_slot = interp::EvalStackOp::get_param<vm::RtObject**>(params, 1);
+-    if (delegate_slot == nullptr || method_info_slot == nullptr)
+-    {
+-        RET_ERR(RtErr::ArgumentNull);
+-    }
+-
+-    auto this_delegate = reinterpret_cast<vm::RtDelegate*>(*delegate_slot);
+-    if (this_delegate == nullptr)
+-    {
+-        RET_ERR(RtErr::NullReference);
+-    }
+-
+-    const metadata::RtMethodInfo* reflected_method = vm::Delegate::get_target_method(this_delegate);
+-    if (reflected_method == nullptr)
+-    {
+-        RET_ERR(RtErr::ArgumentNull);
+-    }
+-    if (this_delegate->target != nullptr)
+-    {
+-        DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtMethodInfo*, virtual_method,
+-                                                vm::Method::get_virtual_method_impl(this_delegate->target, reflected_method));
+-        reflected_method = virtual_method;
+-    }
+-
+-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtReflectionMethod*, method_info,
+-                                            vm::Reflection::get_method_reflection_object(reflected_method, reflected_method->parent));
+-    *method_info_slot = reinterpret_cast<vm::RtObject*>(method_info);
+-    RET_VOID_OK();
+-}
+-
+-RtResultVoid delegate_bind_to_method_info_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+-                                                  interp::RtStackObject* ret) noexcept
+-{
+-    auto delegate_slot = interp::EvalStackOp::get_param<vm::RtObject**>(params, 0);
+-    auto target_slot = interp::EvalStackOp::get_param<vm::RtObject**>(params, 1);
+-    auto method_arg = interp::EvalStackOp::get_param<const void*>(params, 2);
+-    (void)interp::EvalStackOp::get_param<void*>(params, 3);
+-    (void)interp::EvalStackOp::get_param<void*>(params, 4);
+-    (void)interp::EvalStackOp::get_param<int32_t>(params, 5);
+-
+-    if (delegate_slot == nullptr || *delegate_slot == nullptr || method_arg == nullptr)
+-    {
+-        RET_ERR(RtErr::ArgumentNull);
+-    }
+-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtMethodInfo*, method, vm::Reflection::get_method_info_from_handle_arg(method_arg));
+-
+-    auto multicast_delegate = reinterpret_cast<vm::RtMulticastDelegate*>(*delegate_slot);
+-    vm::RtObject* target = target_slot != nullptr ? *target_slot : nullptr;
+-    RET_ERR_ON_FAIL(vm::Delegate::constructor_delegate(multicast_delegate, target, method));
+-    bool is_virtual_method = !vm::Method::is_devirtualed(method);
+-    if (is_virtual_method && target != nullptr)
+-    {
+-        DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtMethodInfo*, virtual_method, vm::Method::get_virtual_method_impl(target, method));
+-        vm::Delegate::set_target_method(&multicast_delegate->dele, virtual_method);
+-    }
+-
+-    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(1));
++    auto handle = interp::EvalStackOp::get_param<const void*>(params, 0);
++    auto result = interp::EvalStackOp::get_param<vm::RtObject**>(params, 1);
++    RET_ERR_ON_FALSE(result, RtErr::ArgumentNull);
++    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtMethodInfo*, method, vm::Reflection::get_method_info_from_handle_arg(handle));
++    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtReflectionMethod*, info, vm::Reflection::get_method_reflection_object(method, method->parent));
++    *result = reinterpret_cast<vm::RtObject*>(info);
+     RET_VOID_OK();
+ }
+ 
+@@ -6482,7 +6445,8 @@
                                     "SECURITY_ATTRIBUTES*,System.IO.FileMode,System.Int32,System.IntPtr)",
                                     nullptr, kernel32_create_file_private_ptr_invoker);
      vm::PInvokes::register_pinvoke(".Kernel32::<CreateFilePrivate>g____PInvoke|63_0", nullptr, kernel32_create_file_private_ptr_invoker);
@@ -240,12 +348,21 @@
      vm::PInvokes::register_pinvoke("Interop/Kernel32::<DeleteFilePrivate>g____PInvoke|80_0", nullptr, kernel32_delete_file_private_ptr_invoker);
      vm::PInvokes::register_pinvoke("Kernel32::<DeleteFilePrivate>g____PInvoke|80_0(System.UInt16*)", nullptr, kernel32_delete_file_private_ptr_invoker);
      vm::PInvokes::register_pinvoke("Kernel32::<DeleteFilePrivate>g____PInvoke|80_0", nullptr, kernel32_delete_file_private_ptr_invoker);
-@@ -7213,7 +7214,7 @@
-         delegate_find_method_handle_invoker);
-     vm::PInvokes::register_pinvoke("System.Delegate::FindMethodHandle", nullptr, delegate_find_method_handle_invoker);
-     vm::PInvokes::register_pinvoke("System.Delegate::<BindToMethodInfo>g____PInvoke|21_0", nullptr, delegate_bind_to_method_info_invoker);
+@@ -7208,12 +7172,11 @@
+                                    "System.Runtime.CompilerServices.ObjectHandleOnStack)",
+                                    nullptr, get_stack_frames_internal_invoker);
+     vm::PInvokes::register_pinvoke("System.Diagnostics.StackTrace::GetStackFramesInternal", nullptr, get_stack_frames_internal_invoker);
+-    vm::PInvokes::register_pinvoke(
+-        "System.Delegate::FindMethodHandle(System.Runtime.CompilerServices.ObjectHandleOnStack,System.Runtime.CompilerServices.ObjectHandleOnStack)", nullptr,
+-        delegate_find_method_handle_invoker);
+-    vm::PInvokes::register_pinvoke("System.Delegate::FindMethodHandle", nullptr, delegate_find_method_handle_invoker);
+-    vm::PInvokes::register_pinvoke("System.Delegate::<BindToMethodInfo>g____PInvoke|21_0", nullptr, delegate_bind_to_method_info_invoker);
 -    vm::PInvokes::register_pinvoke("System.Delegate::BindToMethodInfo", nullptr, delegate_bind_to_method_info_invoker);
-+    // .NET 11 uses BindToMethodDetails. Do not bind by name to the incompatible .NET 10 ABI.
++    vm::PInvokes::register_pinvoke("System.Delegate::GetMethodDesc(System.Runtime.CompilerServices.ObjectHandleOnStack)", nullptr,
++                                   delegate_get_method_desc_invoker);
++    vm::PInvokes::register_pinvoke(
++        "System.Delegate::CreateMethodInfo(System.Runtime.CompilerServices.MethodDesc*,System.Runtime.CompilerServices.ObjectHandleOnStack)", nullptr,
++        delegate_create_method_info_invoker);
      vm::PInvokes::register_pinvoke("System.RuntimeTypeHandle::ConstructName(System.Runtime.CompilerServices.QCallTypeHandle,System.TypeNameFormatFlags,System."
                                     "Runtime.CompilerServices.StringHandleOnStack)",
                                     nullptr, construct_runtime_type_name_invoker);
