@@ -50,14 +50,18 @@ def inventory(write):
             "最后一列是规范化换行后正文 SHA-256 的前 16 位，仅用于检测改动。"
             "破折号表示原文没有对应元数据。源文状态不代表 DDove 实现状态。", "",
             "专题见 [TL2 运行时](../经验/TL2运行时.md)、[Unity 迁移](../经验/Unity框架迁移.md)"
-            " 与 [资源交付](../经验/资源与交付.md)。U13 仅为占位页，T05 正文待补充。"
+            " 与 [资源交付](../经验/资源与交付.md)。编号仅供追溯，迁移范围以专题说明为准。"
             "本表由 [维护工具](../维护.md) 生成。"]
     local = ["# 本机原文导航", "", "仅索引文件名。未编号的条目尚未归入专题，不能直接用作结论。"]
     total = 0
     for prefix, label in LABELS.items():
+        cited = any(key.startswith(prefix) for key in selected)
+        if not cited and (not roots.get(prefix) or not Path(roots[prefix]).is_dir()):
+            continue
         root = Path(roots[prefix]).resolve(strict=True)
-        rows += ["", "## " + label, "", "| 编号 | 相对路径 | 类型 | 状态 | generated.at | 指纹 |",
-                 "| --- | --- | --- | --- | --- | --- |"]
+        if cited:
+            rows += ["", "## " + label, "", "| 编号 | 相对路径 | 类型 | 状态 | generated.at | 指纹 |",
+                     "| --- | --- | --- | --- | --- | --- |"]
         local += ["", "## " + label, ""]
         chosen = {}
         for key, name in selected.items():
