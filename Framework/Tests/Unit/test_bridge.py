@@ -58,6 +58,9 @@ class PlayerTests(unittest.TestCase):
     def test_requires_real_backend_and_new_callbacks(self):
         lines = [player.READY, *("DDOVE_CALLBACK " + name for name in player.CALLBACKS), player.SUCCESS]
         player.verify_player(0, "\n".join(lines), False)
+        for error in ("[ERROR] P/Invoke invoker not implemented", "ERROR: delegate", "LEANCLR_GODOT_FATAL"):
+            with self.subTest(error=error), self.assertRaises(RuntimeError):
+                player.verify_player(0, "\n".join([*lines, error]), False)
         for missing in lines:
             with self.subTest(missing=missing), self.assertRaises(RuntimeError):
                 player.verify_player(0, "\n".join(s for s in lines if s != missing), False)
@@ -86,6 +89,7 @@ class PlayerTests(unittest.TestCase):
     def test_negative_case_requires_rejection_before_startup(self):
         rejection = "LEANCLR_PUBLICATION_REJECTED"
         player.verify_player(78, rejection, True)
-        for code, output in [(1, rejection), (78, "crash"), (78, rejection + "\n" + player.READY)]:
+        for code, output in [(1, rejection), (78, "crash"), (78, rejection + "\n" + player.READY),
+                             (78, rejection + "\nDDOVE_CORELIB_11")]:
             with self.assertRaises(RuntimeError):
                 player.verify_player(code, output, True)

@@ -19,14 +19,31 @@ import leanclr
 import luban
 from player import smoke
 
-OUT = ROOT / "Output/LeanCLR.Godot"
-SOURCE = OUT / "extern/godot"
-MONO = SOURCE / "modules/mono"
-BUILD = OUT / "build/m1"
-RUNTIME = BUILD / "runtime"
-AOT = OUT / "build/aottool"
-TOOLS = OUT / "tools"
 PYTHON = sys.executable
+
+
+def configure(net, spec):
+    global OUT, SOURCE, MONO, BUILD, RUNTIME, AOT, TOOLS, LEAN, TFM, PROFILE, AOT_TFM
+    OUT = ROOT / ("Output/LeanCLR.Godot" if net == "10" else "Output/LeanCLR.Godot11")
+    SOURCE = OUT / "extern/godot"
+    MONO = SOURCE / "modules/mono"
+    BUILD = OUT / "build/m1"
+    RUNTIME = BUILD / "runtime"
+    AOT = OUT / "build/aottool"
+    TOOLS = OUT / "tools"
+    TFM = f"net{net}.0"
+    PROFILE = f"coreclr-net{net}"
+    AOT_TFM = "net8.0" if net == "10" else TFM
+    if net == "10":
+        leanclr.select_compatibility_sdk()
+        return leanclr.runtime_dir()
+    sys.path.insert(0, str(HERE.parent / "LeanCLR.Net11"))
+    import net11
+    bcl = net11.select_sdk()
+    LEAN = net11.prepare()
+    spec["leanclr"].update(profile="CORECLR_NET11", adapter=LEAN.parent.name)
+    spec["corelib"] = dict(version=bcl.name, native_sha256=net11.SHA, wasm_sha256="")
+    return bcl
 
 
 def run(*args, **env):
@@ -62,7 +79,7 @@ def prepare(spec, patch, table, libraries, sources, resources):
     marker = OUT / ".ddove-revisions"
     revisions = "\n".join([GODOT_REV, SDK_REV, spec["leanclr"]["commit"]])
     if not marker.exists():
-        print("Extracting Git snapshots and applying the .NET 10 export policy...", flush=True)
+        print("Extracting pinned Git snapshots and applying the Godot export policy...", flush=True)
         unpack(SDK, OUT)
         unpack(GODOT, SOURCE)
         subprocess.run(["git", "apply", "--directory=" + SOURCE.relative_to(ROOT).as_posix(), "-"],
@@ -79,15 +96,31 @@ def prepare(spec, patch, table, libraries, sources, resources):
     spec["godot"] = dict(repository=spec["godot"]["repository"], version="4.8.stable", commit=GODOT_REV)
     (OUT / "dependencies.json").write_text(json.dumps(spec, indent=2), encoding="utf-8")
     backend = "godot_patches/m1/leanclr_backend.cpp"
-    adapt(SDK / backend, OUT / backend, (", 37>", f", {len(table)}>", 2),
+    extra = []
+    if TFM == "net11.0":
+        check = 'String(manifest.get("godot_commit", ""))'
+        extra.append((check, f'String(manifest.get("adapter", "")) != "{LEAN.parent.name}" || {check}', 1))
+        for file, change in [("native/m1/CMakeLists.txt", ("CORECLR_NET10", "CORECLR_NET11", 1)),
+                             ("tools/managed-info/ManagedInfo.csproj", ("net10.0", TFM, 1))]:
+            adapt(SDK / file, OUT / file, change)
+    adapt(SDK / backend, OUT / backend, *extra, (", 37>", f", {len(table)}>", 2),
           ("if constexpr (!std::is_void_v<R>) {",
            'static const bool trace = OS::get_singleton()->has_environment("DDOVE_TRACE_CALLBACKS");\n'
            '\t\tif (trace) { print_line(String("DDOVE_CALLBACK ") + method_names[Index]); }\n'
            '\t\tif constexpr (!std::is_void_v<R>) {', 1))
     adapt(SDK / "tools/prepare_m1_backend.py", TOOLS / "prepare_m1_backend.py",
           ("assert len(fields) == 37", f"assert len(fields) == {len(table)}", 1),
-          ("unmanaged<(.*?)>", "unmanaged<([^;]*?)>", 1))
-    changes = [("4.7.2.0", "4.8.0.0", 1), ("4.7.2-stable", "4.8-stable", 2)]
+          ("unmanaged<(.*?)>", "unmanaged<([^;]*?)>", 1), ("net10.0", TFM, 2))
+    changes = [("4.7.2.0", "4.8.0.0", 1), ("4.7.2-stable", "4.8-stable", 2), ("net10.0", TFM, 13)]
+    # Record the assembly actually executing in the exported scene, in the copy only.
+    copy_main = "    shutil.copyfile(source_file, game / source_file.name)"
+    changes.append((copy_main, copy_main + """
+main = game / 'Main.cs'
+script = main.read_text(encoding='utf-8-sig')
+pos = script.index('{', script.index('void _Ready()')) + 1
+trace = '\\n        GD.Print("DDOVE_CORELIB_", typeof(object).Assembly.GetName().Version!.Major);'
+main.write_text(script[:pos] + trace + script[pos:], encoding='utf-8')
+""", 1))
     if libraries:
         anchor = '<Reference Include="DemoLogic">'
         refs = [f'<Reference Include="{dll.stem}"><HintPath>{dll.as_posix()}</HintPath></Reference>'
@@ -117,13 +150,13 @@ def build_managed(editor, bcl, table, sample):
     run(PYTHON, TOOLS / "prepare_m1_managed.py", "--godot-mono", editor.parent, "--sample", sample)
     run("dotnet", "build", LEAN / "src/leanaot/LeanAOT/LeanAOT.csproj", "-c", "Release",
         "--nologo", LEANCLR_OUT_ROOT=str(AOT))
-    run("dotnet", AOT / "dotnet/LeanAOT/Release/net8.0/LeanAOT.dll",
-        "--leanaot-runtime-api-profile", "coreclr-net10",
-        "-d", BUILD / "signature-fixture/bin/Release/net10.0", "-d", bcl,
+    run("dotnet", AOT / "dotnet/LeanAOT/Release" / AOT_TFM / "LeanAOT.dll",
+        "--leanaot-runtime-api-profile", PROFILE,
+        "-d", BUILD / "signature-fixture/bin/Release" / TFM, "-d", bcl,
         "-a", "GodotSharpEditor", "-o", BUILD / "calli", "--calli-bridges-only")
     bridges = json.loads((BUILD / "calli/calli_bridges.json").read_text(encoding="utf-8"))
     sites = bridges["sites"]
-    if (not bridges["bridge_count"] or any(site["status"] != "generated" for site in sites)
+    if (bridges["bridge_count"] != 93 or not sites or any(site["status"] != "generated" for site in sites)
             or not all(any(f"TrampolineSignatures::{kind}(" in site["method"] for site in sites)
                        for kind in ("Method", "Property", "Signal"))):
         raise ValueError("Missing or unsupported unmanaged call sites")
@@ -155,15 +188,15 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--assets", action="store_true", help="Build and run AssetSmoke with GameFrameX")
     modes.add_argument("--luban", action="store_true", help="Build and run the Luban table sample")
+    parser.add_argument("--net", choices=["10", "11"], default="10", help="LeanCLR publication runtime")
     args = parser.parse_args()
     if os.name != "nt":
         raise SystemExit("This smoke player targets Windows x64")
-    leanclr.select_compatibility_sdk()
     os.environ["PYTHONUTF8"] = "1"
     os.environ["PYTHONPATH"] = str(ROOT / ".local/scons")
     run(PYTHON, "-c", "import SCons, zstandard")
     spec, patch, table = verify()
-    bcl = leanclr.runtime_dir()
+    bcl = configure(args.net, spec)
     editor = godot.install()
     if subprocess.check_output([editor, "--headless", "--version"], text=True).strip() != godot.VERSION:
         raise SystemExit("Godot editor version mismatch")
@@ -185,7 +218,7 @@ def main():
                               ui / "Generator/DDove.UI.Generator.csproj"])
         for project in projects:
             run("dotnet", "build", project, "-c", "Release", "--nologo")
-            libraries.append(project.parent / "bin/Release/net10.0" / (project.stem + ".dll"))
+            libraries.append(project.parent / "bin/Release" / TFM / (project.stem + ".dll"))
     prepare(spec, patch, table, libraries, sources, resources)
     build_managed(editor, bcl, table, sample)
     build_native()

@@ -45,21 +45,25 @@ def stage(out, spec, bcl, sample, game):
     (game / "Main.cs").touch()
     (game / ".godot").mkdir()
     (game / ".godot/global_script_class_cache.cfg").write_text("list=[]\n", encoding="utf-8")
-    inspector = out / "tools/managed-info/bin/Release/net10.0/ManagedInfo.dll"
-    roots = [build / f"managed/{project}/bin/Release/net10.0/{name}.dll"
+    tfm = {"CORECLR_NET10": "net10.0", "CORECLR_NET11": "net11.0"}[spec["leanclr"]["profile"]]
+    inspector = out / "tools/managed-info/bin/Release" / tfm / "ManagedInfo.dll"
+    roots = [build / f"managed/{project}/bin/Release/{tfm}/{name}.dll"
              for project, name in [("Bootstrap", "LeanClr.Bootstrap"), ("Gameplay", "Gameplay"),
                                    ("GodotSharp", "GodotSharp")]]
     if name in ("AssetSmoke", "LubanSmoke"):
-        roots.append(build / "managed/Gameplay/bin/Release/net10.0/DDove.Assets.dll")
+        roots.append(build / f"managed/Gameplay/bin/Release/{tfm}/DDove.Assets.dll")
     if name == "AssetSmoke":
         for file in ("Marker.tscn", "Icon.tres", "Badge.tres"):
             shutil.copyfile(sample / file, game / file)
     if name == "LubanSmoke":
-        roots.append(build / "managed/Gameplay/bin/Release/net10.0/DDove.Luban.dll")
+        roots.append(build / f"managed/Gameplay/bin/Release/{tfm}/DDove.Luban.dll")
         config = Path("Assets/Config/Tables.tres")
         (game / config.parent).mkdir(parents=True)
         shutil.copyfile(sample / config, game / config)
     closure = json.loads(subprocess.check_output(["dotnet", inspector, bcl, *roots]))
+    core, = [item for item in closure if item["name"] == "System.Private.CoreLib"]
+    if core["sha256"] != spec["corelib"]["native_sha256"] or bcl.name != spec["corelib"]["version"]:
+        raise ValueError("Publication CoreLib mismatch")
     payload = game / ".leanclr"
     payload.mkdir()
     files = []
@@ -86,7 +90,7 @@ def stage(out, spec, bcl, sample, game):
     return dict(phase="M1-windows-demo", runtime_ready=True, target="native",
                 godot_commit=spec["godot"]["commit"], leanclr_commit=spec["leanclr"]["commit"],
                 pointer_bits=64, real_bits=32, calli_sha256=sha(build / "calli/calli_bridges.json"),
-                files=files)
+                adapter=spec["leanclr"].get("adapter", "upstream"), files=files)
 
 
 def verify_player(code, output, reject, assets=False, luban=False):
@@ -94,10 +98,11 @@ def verify_player(code, output, reject, assets=False, luban=False):
     lines = output.splitlines()
     if reject:
         if (code != 78 or "LEANCLR_PUBLICATION_REJECTED" not in output
-                or READY in lines or success in lines):
+                or READY in lines or success in lines or "DDOVE_CORELIB_" in output):
             raise RuntimeError("Player did not reject an incompatible manifest before initialization")
         return
-    if (code or "ERROR:" in output or READY not in lines or success not in lines
+    if (code or "ERROR:" in output or "[ERROR]" in output or "LEANCLR_GODOT_FATAL" in output
+            or READY not in lines or success not in lines
             or lines.index(READY) >= lines.index(success)):
         raise RuntimeError("LeanCLR did not run the C# scene successfully")
     if assets and (BINDINGS_SUCCESS not in lines or UI_SUCCESS not in lines or not
@@ -116,13 +121,19 @@ def smoke(out, spec, editor, bcl, sample):
         game = Path(temp) / "game"
         game.mkdir()
         manifest = stage(out, spec, bcl, sample, game)
-        for reject in (True, False):
+        bad_core = [dict(file, sha256="0" * 64) if file["source"] == "System.Private.CoreLib.dll.bytes"
+                    else file for file in manifest["files"]]
+        failures = [dict(godot_commit="0" * 40), dict(files=bad_core)]
+        if "adapter" in spec["leanclr"]:
+            failures.append(dict(adapter="upstream"))
+        for change in [*failures, {}]:
+            reject = bool(change)
             target = Path(temp) / "incompatible" if reject else out / "win64"
             target.mkdir(exist_ok=True)
             shutil.copyfile(template, target / f"{name}.exe")
             console = target / f"{name}.console.exe"
             shutil.copyfile(template.with_suffix(".console.exe"), console)
-            data = dict(manifest, godot_commit="0" * 40) if reject else manifest
+            data = dict(manifest, **change)
             (game / ".leanclr/manifest.json").write_text(json.dumps(data), encoding="utf-8")
             files = sorted(p.relative_to(game).as_posix() for p in game.rglob("*") if p.is_file())
             subprocess.run([editor, "--headless", "--script", HERE / "pack.gd", "--",
@@ -132,5 +143,7 @@ def smoke(out, spec, editor, bcl, sample):
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     encoding="utf-8", errors="replace", timeout=60)
             print(result.stdout)
+            if not reject and "DDOVE_CORELIB_" + bcl.name.split(".")[0] not in result.stdout.splitlines():
+                raise RuntimeError("Wrong or missing CoreLib in the running scene")
             verify_player(result.returncode, result.stdout, reject, assets=name == "AssetSmoke", luban=name == "LubanSmoke")
     print(f"Verified Windows x64 player: {console}")

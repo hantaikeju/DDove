@@ -1,10 +1,12 @@
 <Project>
-  <!-- Only the official SDK 11 launcher opts in. LeanCLR builds use a separate SDK 10 process. -->
   <PropertyGroup>
+    <DDoveLeanTarget Condition="'$(DDoveLeanTarget)' == ''">net10.0</DDoveLeanTarget>
     <TargetFramework Condition="'$(DDoveUseNet11)' == '1' and '$(DDoveLeanCLR)' != '1'">net11.0</TargetFramework>
+    <TargetFramework Condition="'$(DDoveLeanCLR)' == '1' and '$(DDoveLeanTarget)' == 'net11.0'">net11.0</TargetFramework>
   </PropertyGroup>
   <Target Name="CheckDDoveLeanTarget" BeforeTargets="PrepareForBuild"
-          Condition="'$(DDoveLeanCLR)' == '1' and '$(TargetFramework)' != 'net10.0'">
-    <Error Text="LeanCLR coreclr-net10 requires a net10.0 build. Use the DDove LeanCLR build script." />
+          Condition="'$(DDoveLeanCLR)' == '1'">
+    <Error Condition="('$(DDoveLeanTarget)' != 'net10.0' and '$(DDoveLeanTarget)' != 'net11.0') or '$(TargetFramework)' != '$(DDoveLeanTarget)'"
+           Text="LeanCLR requires the selected $(DDoveLeanTarget) build. Use the DDove LeanCLR build script." />
   </Target>
 </Project>
