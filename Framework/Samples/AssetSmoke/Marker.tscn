@@ -1,0 +1,4 @@
+[gd_scene format=3]
+
+[node name="Marker" type="Node2D"]
+position = Vector2(13, 21)

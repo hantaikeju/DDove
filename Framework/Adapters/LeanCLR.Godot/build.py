@@ -1,4 +1,5 @@
 """Build the DDove Godot 4.8 / LeanCLR Windows x64 smoke player."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -54,7 +55,7 @@ def adapt(source, target, *changes):
     target.write_text(text, encoding="utf-8", newline="\n")
 
 
-def prepare(spec, patch, table):
+def prepare(spec, patch, table, asset_dll=None):
     # Keep SCons objects for subsequent builds, but never mix source revisions.
     marker = OUT / ".ddove-revisions"
     revisions = "\n".join([GODOT_REV, SDK_REV, spec["leanclr"]["commit"]])
@@ -84,20 +85,24 @@ def prepare(spec, patch, table):
     adapt(SDK / "tools/prepare_m1_backend.py", TOOLS / "prepare_m1_backend.py",
           ("assert len(fields) == 37", f"assert len(fields) == {len(table)}", 1),
           ("unmanaged<(.*?)>", "unmanaged<([^;]*?)>", 1))
-    adapt(SDK / "tools/prepare_m1_managed.py", TOOLS / "prepare_m1_managed.py",
-          ("4.7.2.0", "4.8.0.0", 1), ("4.7.2-stable", "4.8-stable", 2))
+    changes = [("4.7.2.0", "4.8.0.0", 1), ("4.7.2-stable", "4.8-stable", 2)]
+    if asset_dll:
+        anchor = '<Reference Include="DemoLogic">'
+        ref = f'<Reference Include="DDove.Assets"><HintPath>{asset_dll.as_posix()}</HintPath></Reference>'
+        changes.append((anchor, ref + anchor, 1))
+    adapt(SDK / "tools/prepare_m1_managed.py", TOOLS / "prepare_m1_managed.py", *changes)
     fixture = BUILD / "signature-fixture"
     fixture.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "TrampolineSignatures.cs", fixture / "TrampolineSignatures.cs")
 
 
-def build_managed(editor, bcl, table):
+def build_managed(editor, bcl, table, sample):
     run(PYTHON, "-c", "import sys; sys.path.insert(0,sys.argv[1]); import build_assemblies; "
         "build_assemblies.generate_sdk_package_versions()", MONO / "build_scripts")
     for generator in ["glue/GodotSharp/Godot.SourceGenerators.Internal",
                       "editor/Godot.NET.Sdk/Godot.SourceGenerators"]:
         run("dotnet", "build", MONO / generator, "-c", "Debug", "--nologo")
-    run(PYTHON, TOOLS / "prepare_m1_managed.py", "--godot-mono", editor.parent, "--sample", godot.SAMPLE)
+    run(PYTHON, TOOLS / "prepare_m1_managed.py", "--godot-mono", editor.parent, "--sample", sample)
     run("dotnet", "build", LEAN / "src/leanaot/LeanAOT/LeanAOT.csproj", "-c", "Release",
         "--nologo", LEANCLR_OUT_ROOT=str(AOT))
     run("dotnet", AOT / "dotnet/LeanAOT/Release/net8.0/LeanAOT.dll",
@@ -134,6 +139,9 @@ def build_native():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--assets", action="store_true", help="Build and run AssetSmoke with GameFrameX")
+    args = parser.parse_args()
     if os.name != "nt":
         raise SystemExit("This smoke player targets Windows x64")
     os.environ["PYTHONUTF8"] = "1"
@@ -144,10 +152,17 @@ def main():
     editor = godot.install()
     if subprocess.check_output([editor, "--headless", "--version"], text=True).strip() != godot.VERSION:
         raise SystemExit("Godot editor version mismatch")
-    prepare(spec, patch, table)
-    build_managed(editor, bcl, table)
+    sample = godot.SAMPLE
+    asset_dll = None
+    if args.assets:
+        sample = sample.parent / "AssetSmoke"
+        assets = HERE.parent / "Godot/Assets"
+        run("dotnet", "build", assets / "DDove.Assets.csproj", "-c", "Release", "--nologo")
+        asset_dll = assets / "bin/Release/net10.0/DDove.Assets.dll"
+    prepare(spec, patch, table, asset_dll)
+    build_managed(editor, bcl, table, sample)
     build_native()
-    smoke(OUT, spec, editor, bcl, godot.SAMPLE)
+    smoke(OUT, spec, editor, bcl, sample)
 
 
 if __name__ == "__main__":

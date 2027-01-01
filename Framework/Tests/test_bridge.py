@@ -62,6 +62,16 @@ class PlayerTests(unittest.TestCase):
             with self.subTest(missing=missing), self.assertRaises(RuntimeError):
                 player.verify_player(0, "\n".join(s for s in lines if s != missing), False)
 
+    def test_asset_player_requires_clean_shutdown(self):
+        lines = [player.READY, "DDOVE_CALLBACK CallViaTrampoline", "DDOVE_CALLBACK FrameCallback",
+                 player.ASSET_SUCCESS, "DDOVE_CALLBACK OnGodotShuttingDown"]
+        output = "\n".join(lines)
+        player.verify_player(0, output, False, assets=True)
+        for code, log in [(3221225477, output), (0, "\n".join(lines[:-1])),
+                          (0, output.replace(player.ASSET_SUCCESS, player.SUCCESS)), (0, output + "\nERROR: load")]:
+            with self.subTest(code=code, log=log), self.assertRaises(RuntimeError):
+                player.verify_player(code, log, False, assets=True)
+
     def test_negative_case_requires_rejection_before_startup(self):
         rejection = "LEANCLR_PUBLICATION_REJECTED"
         player.verify_player(78, rejection, True)

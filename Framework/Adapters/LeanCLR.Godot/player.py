@@ -7,11 +7,12 @@ import shutil
 import subprocess
 import tempfile
 
-from check import LEAN, SDK
+from check import LEAN, SDK, ROOT
 
 HERE = Path(__file__).resolve().parent
 READY = "LEANCLR_GODOT_READY backend=LeanCLR script_language=CSharpScript"
 SUCCESS = "DDOVE_GODOT_CSHARP_OK"
+ASSET_SUCCESS = "DDOVE_ASSET_OK res://Marker.tscn"
 CALLBACKS = ("UpdateScriptTrampolines", "CallViaTrampoline", "SetViaTrampoline",
              "GetViaTrampoline", "RaiseEventSignalViaTrampoline", "CallStaticWithTrampoline")
 
@@ -26,7 +27,7 @@ def stage(out, spec, bcl, sample, game):
     if inputs["sample"] != str(sample) or any(sha(Path(p)) != h for p, h in inputs["sources"].items()):
         raise ValueError("Sample changed during the build")
     project = (sample / "project.godot").read_text(encoding="utf-8")
-    project = project.replace('assembly_name="GodotSmoke"', 'assembly_name="Gameplay"')
+    project = project.replace(f'assembly_name="{sample.name}"', 'assembly_name="Gameplay"')
     project += '\n[physics]\n3d/physics_engine="Dummy"\n'
     (game / "project.godot").write_text(project, encoding="utf-8")
     shutil.copyfile(sample / "Main.tscn", game / "Main.tscn")
@@ -38,6 +39,9 @@ def stage(out, spec, bcl, sample, game):
     roots = [build / f"managed/{project}/bin/Release/net10.0/{name}.dll"
              for project, name in [("Bootstrap", "LeanClr.Bootstrap"), ("Gameplay", "Gameplay"),
                                    ("GodotSharp", "GodotSharp")]]
+    if sample.name == "AssetSmoke":
+        shutil.copyfile(sample / "Marker.tscn", game / "Marker.tscn")
+        roots.append(build / "managed/Gameplay/bin/Release/net10.0/DDove.Assets.dll")
     closure = json.loads(subprocess.check_output(["dotnet", inspector, bcl, *roots]))
     payload = game / ".leanclr"
     payload.mkdir()
@@ -51,6 +55,8 @@ def stage(out, spec, bcl, sample, game):
         include(item["path"], item["name"] + ".dll.bytes")
         if files[-1]["sha256"] != item["sha256"]:
             raise ValueError("Assembly changed during staging")
+    if sample.name == "AssetSmoke":
+        include(ROOT / "ThirdParty/GameFrameX.AssetSystem/LICENSE.md", "GameFrameX.AssetSystem-LICENSE.md")
     dotnet = bcl.parents[2]
     for path, name in [(LEAN / "LICENSE", "LeanCLR-LICENSE.txt"), (SDK / "LICENSE", "SDK-LICENSE.txt"),
                        (out / "extern/godot/LICENSE.txt", "Godot-LICENSE.txt"),
@@ -64,17 +70,19 @@ def stage(out, spec, bcl, sample, game):
                 files=files)
 
 
-def verify_player(code, output, reject):
+def verify_player(code, output, reject, assets=False):
+    success = ASSET_SUCCESS if assets else SUCCESS
     lines = output.splitlines()
     if reject:
         if (code != 78 or "LEANCLR_PUBLICATION_REJECTED" not in output
-                or READY in lines or SUCCESS in lines):
+                or READY in lines or success in lines):
             raise RuntimeError("Player did not reject an incompatible manifest before initialization")
         return
-    if (code or "ERROR:" in output or READY not in lines or SUCCESS not in lines
-            or lines.index(READY) >= lines.index(SUCCESS)):
+    if (code or "ERROR:" in output or READY not in lines or success not in lines
+            or lines.index(READY) >= lines.index(success)):
         raise RuntimeError("LeanCLR did not run the C# scene successfully")
-    for callback in CALLBACKS:
+    callbacks = ("CallViaTrampoline", "FrameCallback", "OnGodotShuttingDown") if assets else CALLBACKS
+    for callback in callbacks:
         if "DDOVE_CALLBACK " + callback not in lines:
             raise RuntimeError(f"Missing Godot 4.8 callback: {callback}")
 
@@ -88,18 +96,18 @@ def smoke(out, spec, editor, bcl, sample):
         for reject in (True, False):
             target = Path(temp) / "incompatible" if reject else out / "win64"
             target.mkdir(exist_ok=True)
-            shutil.copyfile(template, target / "GodotSmoke.exe")
-            console = target / "GodotSmoke.console.exe"
+            shutil.copyfile(template, target / f"{sample.name}.exe")
+            console = target / f"{sample.name}.console.exe"
             shutil.copyfile(template.with_suffix(".console.exe"), console)
             data = dict(manifest, godot_commit="0" * 40) if reject else manifest
             (game / ".leanclr/manifest.json").write_text(json.dumps(data), encoding="utf-8")
             files = sorted(p.relative_to(game).as_posix() for p in game.rglob("*") if p.is_file())
             subprocess.run([editor, "--headless", "--script", HERE / "pack.gd", "--",
-                            game, target / "GodotSmoke.pck", *files], check=True, timeout=60, cwd=out)
-            result = subprocess.run([console, "--headless", "--quit-after", "30"], cwd=target,
+                            game, target / f"{sample.name}.pck", *files], check=True, timeout=60, cwd=out)
+            result = subprocess.run([console, "--headless", "--quit-after", "180"], cwd=target,
                                     env=dict(os.environ, DDOVE_TRACE_CALLBACKS="1"),
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     encoding="utf-8", errors="replace", timeout=60)
             print(result.stdout)
-            verify_player(result.returncode, result.stdout, reject)
+            verify_player(result.returncode, result.stdout, reject, assets=sample.name == "AssetSmoke")
     print(f"Verified Windows x64 player: {console}")

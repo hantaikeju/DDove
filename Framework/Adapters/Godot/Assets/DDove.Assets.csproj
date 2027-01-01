@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssetSystemRoot>../../../../ThirdParty/GameFrameX.AssetSystem</AssetSystemRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="GodotSharp" Version="4.8.0" />
+    <Compile Include="$(AssetSystemRoot)/Runtime/**/*.cs"
+             Exclude="$(AssetSystemRoot)/Runtime/Utility/AssetSystemLogger.cs" />
+    <None Include="$(AssetSystemRoot)/LICENSE.md" Link="GameFrameX.AssetSystem-LICENSE.md"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="CheckAssetSystem" BeforeTargets="CoreCompile" Condition="!Exists('$(AssetSystemRoot)/Runtime/AssetSystem.Core.cs')">
+    <Error Text="Run git submodule update --init ThirdParty/GameFrameX.AssetSystem in DDove." />
+  </Target>
+</Project>
