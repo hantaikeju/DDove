@@ -1,0 +1,53 @@
+"""Install the verified Luban CLI in DDove's local tool directory."""
+import hashlib
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = "5.3.0"
+DIGEST = "8daac7193f8b4e1676790eb37360dc154ead5a1fdef62d0d26a358fa44711006"
+URL = f"https://github.com/focus-creative-games/luban/releases/download/v{VERSION}/Luban.7z"
+
+
+def install():
+    local = ROOT / ".local"
+    folder = local / "tools" / f"luban-{VERSION}"
+    dll = folder / "Luban/Luban.dll"
+    if not dll.exists():
+        try:
+            import py7zr
+        except ImportError:
+            raise SystemExit("First setup needs py7zr. Run py -3 -m pip install py7zr==1.1.3")
+        archive = local / "downloads" / f"Luban-{VERSION}.7z"
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=local) as tmp:
+            source = archive if archive.exists() else Path(tmp) / "Luban.7z"
+            if not source.exists():
+                with urllib.request.urlopen(URL, timeout=90) as response, source.open("wb") as output:
+                    shutil.copyfileobj(response, output)
+            if hashlib.sha256(source.read_bytes()).hexdigest() != DIGEST:
+                raise SystemExit(f"Wrong checksum: {source}")
+            if source != archive:
+                source.replace(archive)
+            staged = Path(tmp) / "cli"
+            with py7zr.SevenZipFile(archive) as package:
+                package.extractall(staged)
+            if not (staged / "Luban/Luban.dll").is_file():
+                raise SystemExit("Unexpected Luban archive layout")
+            staged.rename(folder)
+    cmd = ["dotnet", "--roll-forward", "LatestMajor", str(dll)]
+    # This release prints --version to stderr and returns 1.
+    probe = subprocess.run([*cmd, "--version"], text=True, encoding="utf-8",
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    version = probe.stdout.strip()
+    if probe.returncode not in (0, 1) or not version.startswith(f"Luban {VERSION}+"):
+        raise SystemExit(f"Unexpected Luban version: {version}")
+    return cmd
+
+
+if __name__ == "__main__":
+    print(f"Luban {VERSION}: {install()[-1]}")
