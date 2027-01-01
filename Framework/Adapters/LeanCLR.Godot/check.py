@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import subprocess
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 SDK = ROOT / "ThirdParty/LeanCLR.Godot"
 GODOT = ROOT / "Engine/Godot"
 LEAN = ROOT / "Engine/LeanCLR"

@@ -1,6 +1,6 @@
 # GodotLeanCLR · DDove 框架工作区
 
-**[从 Game 模板创建项目](Wiki/创建游戏.md)**。Fork 或克隆独立的 Game 仓库到 `Projects/Game/`，然后直接在里面开发。只检出 DDove 时不包含游戏。`Framework/Core/` 只放与具体玩法和引擎无关的基础机制。
+**[从 Game 模板创建项目](Docs/framework_wiki/创建游戏.md)**。Fork 或克隆独立的 Game 仓库到 `Projects/Game/`，然后直接在里面开发。只检出 DDove 时不包含游戏。`Framework/Core/` 只放与具体玩法和引擎无关的基础机制。
 
 以“使用药水后刷新血条”为例，以下是职责示意，当前还没有可运行的实现。
 
@@ -11,7 +11,17 @@
 | 游戏规则 | `Projects/Game/Logic/` | 判断能否使用药水，扣除道具，计算新生命值 |
 | 游戏表现 | `Projects/Game/Client/` | 接收点击、提交使用意图，读取结果并刷新血条 |
 
-把回血量从 20 改为 30，只改游戏的 `Config/`。调整满血时能否喝药，改 `Logic/`。需要让所有订阅都能统一释放时，再考虑改 Core。网络和 Godot 接入各有独立模块，见 [框架边界](Wiki/架构/分仓与依赖.md)。
+把回血量从 20 改为 30，只改游戏的 `Config/`。调整满血时能否喝药，改 `Logic/`。需要让所有订阅都能统一释放时，再考虑改 Core。网络和 Godot 接入各有独立模块，见 [框架边界](Docs/framework_wiki/架构/分仓与依赖.md)。
+
+## 根目录速查
+
+| 要做的事 | 入口 |
+| --- | --- |
+| 开发游戏 | `Projects/<游戏名>/`，业务文档在游戏自己的 `Wiki/` |
+| 维护框架 | `Framework/`，包含 Core、适配层、样例和测试 |
+| 查框架约定、研究经验 | `Docs/` 下的 [framework_wiki](Docs/framework_wiki/index.md) 和 [research_wiki](Docs/research_wiki/index.md) |
+| 检查上游依赖 | `Engine/` 和 `ThirdParty/` |
+| 运行工具、查找产物 | `Tools/` 和 `Output/` |
 
 ## 继续阅读
 
@@ -19,14 +29,14 @@
 
 | 任务 | 入口 |
 | --- | --- |
-| 了解架构与接口 | [框架索引](Wiki/index.md) · [分仓与依赖](Wiki/架构/分仓与依赖.md) |
-| 接入本地与远程宿主 | [部署与通信](Wiki/架构/部署与通信.md) · [适配边界](Wiki/架构/适配边界.md) |
-| 研究旧项目经验与选型 | [研发知识库](Knowledge/index.md) |
-| 恢复目录和维护版本 | [工作目录](Wiki/工作目录.md) · [Wiki 维护](Wiki/维护.md) |
+| 了解架构与接口 | [框架索引](Docs/framework_wiki/index.md) · [分仓与依赖](Docs/framework_wiki/架构/分仓与依赖.md) |
+| 接入本地与远程宿主 | [部署与通信](Docs/framework_wiki/架构/部署与通信.md) · [适配边界](Docs/framework_wiki/架构/适配边界.md) |
+| 研究旧项目经验与选型 | [研究 Wiki](Docs/research_wiki/index.md) |
+| 恢复目录和维护版本 | [工作目录](Docs/framework_wiki/工作目录.md) · [Wiki 维护](Docs/framework_wiki/维护.md) |
 
 ## 开发入口
 
-游戏开发从 `Projects/Game/README.md` 进入。引擎源码和本机开发环境按 [引擎工具与验证](Wiki/引擎工具.md) 准备。Godot 4.8 官方 .NET 编辑器和 LeanCLR Windows x64 测试包已运行同一个 C# 场景。准备好依赖后，运行 `py -3 Adapters/LeanCLR.Godot/build.py` 构建并验证最小测试包。
+游戏开发从 `Projects/Game/README.md` 进入。引擎源码和本机开发环境按 [引擎工具与验证](Docs/framework_wiki/引擎工具.md) 准备。Godot 4.8 官方 .NET 编辑器和 LeanCLR Windows x64 测试包已运行同一个 C# 场景。准备好依赖后，运行 `py -3 Framework/Adapters/LeanCLR.Godot/build.py` 构建并验证最小测试包。
 
 ## 常用命令
 
@@ -40,4 +50,4 @@ git status -sb
 git -C Projects/Game status -sb
 ```
 
-游戏锁定的框架版本由它自己的 `DDove.lock` 记录。先验证升级，再按 [跨仓维护步骤](Wiki/工作目录.md) 更新锁。不要在外层强制添加游戏文件。
+游戏锁定的框架版本由它自己的 `DDove.lock` 记录。先验证升级，再按 [跨仓维护步骤](Docs/framework_wiki/工作目录.md) 更新锁。不要在外层强制添加游戏文件。

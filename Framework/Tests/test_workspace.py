@@ -13,7 +13,7 @@ class LayoutTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
         cls.base = Path(tmp.name)
-        source = Path(__file__).resolve().parents[1]
+        source = Path(__file__).resolve().parents[2]
         cls.repo = cls.base / "GodotLeanCLR"
         cls.game = cls.repo / "Projects/Game"
         cls.tool = cls.repo / "Tools/workspace.py"
@@ -51,10 +51,20 @@ class LayoutTests(unittest.TestCase):
                        check=True)
         cls.lock = cls.game / "DDove.lock"
 
+    def setUp(self):
+        # Failure cases deliberately leave an invalid or incompatible pin.
+        self.lock.write_bytes(self.head + b"\n")
+
     def execute(self, action, expected=0):
         result = subprocess.run([sys.executable, str(self.tool), action, str(self.game)],
                                 capture_output=True, cwd=self.base)
         self.assertEqual(result.returncode, expected, result.stderr.decode(errors="replace"))
+
+    def test_framework_and_research_have_separate_indexes(self):
+        for folder in ("framework_wiki", "research_wiki"):
+            self.assertTrue((self.repo / "Docs" / folder / "index.md").is_file())
+        self.assertTrue((self.game / "Wiki/index.md").is_file())
+        self.execute("check")
 
     def test_prepare_is_idempotent(self):
         self.execute("prepare")
@@ -108,7 +118,7 @@ class LayoutTests(unittest.TestCase):
 
     def test_dirty_pin_and_broken_link(self):
         self.lock.write_bytes(self.head)
-        page = self.repo / "Knowledge/index.md"
+        page = self.repo / "Docs/research_wiki/index.md"
         old = page.read_bytes()
         try:
             page.write_bytes(old + b"\n[example](missing.md)\n")

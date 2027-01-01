@@ -9,8 +9,9 @@ from urllib.parse import unquote
 
 BASE = Path(__file__).resolve().parents[1]
 LOCAL = BASE / ".local"
-KNOWLEDGE = BASE / "Knowledge"
-INDEX = KNOWLEDGE / "来源/目录.md"
+FRAMEWORK_WIKI = BASE / "Docs/framework_wiki"
+RESEARCH_WIKI = BASE / "Docs/research_wiki"
+INDEX = RESEARCH_WIKI / "来源/目录.md"
 SELECTED = BASE / "Tools/sources.json"
 LABELS = {
     "L": "TL2 · 13-新项目复用",
@@ -97,11 +98,12 @@ def check(root=BASE):
     """Check only documentation roots, never engine or generated directories."""
     root = root.resolve()
     framework = root == BASE
-    docs = {root / n for n in ("README.md", "AGENTS.md", "Wiki/index.md")}
-    docs.update((root / "Wiki").rglob("*.md"))
+    wiki = FRAMEWORK_WIKI if framework else root / "Wiki"
+    docs = {root / "README.md", root / "AGENTS.md", wiki / "index.md"}
+    docs.update(wiki.rglob("*.md"))
     if framework:
-        docs.update(KNOWLEDGE.rglob("*.md"))
-        docs.update([INDEX, KNOWLEDGE / "index.md", KNOWLEDGE / "AGENTS.md"])
+        docs.update(RESEARCH_WIKI.rglob("*.md"))
+        docs.update([INDEX, RESEARCH_WIKI / "index.md", RESEARCH_WIKI / "AGENTS.md"])
     pages = {p: read(p) for p in docs}
     refs = sources() if framework else {}
     errors = []
@@ -123,12 +125,12 @@ def check(root=BASE):
                 errors.append(f"{name} 链接无效 {link}")
             else:
                 queue.append(item)
-        research = page.is_relative_to(KNOWLEDGE)
+        research = framework and page.is_relative_to(RESEARCH_WIKI)
         if research and page != INDEX:
             for key in re.findall(r"(?<![A-Za-z0-9])[LUMT]\d{2}(?![A-Za-z0-9])", body):
                 if key not in refs:
                     errors.append(f"{name} 未知来源 {key}")
-        if framework and (research or page.is_relative_to(BASE / "Wiki")) and (
+        if framework and (research or page.is_relative_to(FRAMEWORK_WIKI)) and (
                 page != INDEX and page.name not in {"index.md", "AGENTS.md"}):
             head, end, _ = body.partition("\n---\n")
             if not end or not head.startswith("---\n"):
