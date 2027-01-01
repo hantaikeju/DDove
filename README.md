@@ -26,7 +26,7 @@
 
 ## 开发入口
 
-游戏开发从 `Projects/Game/README.md` 进入。引擎源码和本机开发环境按 [引擎工具与验证](Wiki/引擎工具.md) 准备。Godot 4.8 .NET 已运行最小 C# 场景，LeanCLR 已独立执行 .NET 10 测试。桥接源码已锁定，Godot 4.8 的 LeanCLR 导出仍需适配。
+游戏开发从 `Projects/Game/README.md` 进入。引擎源码和本机开发环境按 [引擎工具与验证](Wiki/引擎工具.md) 准备。Godot 4.8 官方 .NET 编辑器和 LeanCLR Windows x64 测试包已运行同一个 C# 场景。准备好依赖后，运行 `py -3 Adapters/LeanCLR.Godot/build.py` 构建并验证最小测试包。
 
 ## 常用命令
 

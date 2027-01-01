@@ -1,0 +1,154 @@
+"""Build the DDove Godot 4.8 / LeanCLR Windows x64 smoke player."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+from check import GODOT, GODOT_REV, LEAN, ROOT, SDK, SDK_REV, verify
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "Tools"))
+import godot
+import leanclr
+from player import smoke
+
+OUT = ROOT / "Output/LeanCLR.Godot"
+SOURCE = OUT / "extern/godot"
+MONO = SOURCE / "modules/mono"
+BUILD = OUT / "build/m1"
+RUNTIME = BUILD / "runtime"
+AOT = OUT / "build/aottool"
+TOOLS = OUT / "tools"
+PYTHON = sys.executable
+
+
+def run(*args, **env):
+    subprocess.run(args, cwd=ROOT, check=True, env={**os.environ, **env})
+
+
+def unpack(repo, destination):
+    # Git archives use the pinned tree, independent of local checkout line endings.
+    with tempfile.TemporaryFile() as archive:
+        subprocess.run(["git", "-C", repo, "-c", "core.autocrlf=false", "archive", "HEAD"],
+                       stdout=archive, check=True)
+        archive.seek(0)
+        with tarfile.open(fileobj=archive, mode="r|") as files:
+            for entry in files:
+                if entry.isfile():
+                    path = destination / entry.name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    with files.extractfile(entry) as src, path.open("wb") as dst:
+                        shutil.copyfileobj(src, dst)
+
+
+def adapt(source, target, *changes):
+    text = source.read_text(encoding="utf-8")
+    for old, new, expected in changes:
+        if text.count(old) != expected:
+            raise ValueError(f"Review SDK change in {source.name}: {old}")
+        text = text.replace(old, new)
+    target.write_text(text, encoding="utf-8", newline="\n")
+
+
+def prepare(spec, patch, table):
+    # Keep SCons objects for subsequent builds, but never mix source revisions.
+    marker = OUT / ".ddove-revisions"
+    revisions = "\n".join([GODOT_REV, SDK_REV, spec["leanclr"]["commit"]])
+    if not marker.exists():
+        print("Extracting Git snapshots and applying the .NET 10 export policy...", flush=True)
+        unpack(SDK, OUT)
+        unpack(GODOT, SOURCE)
+        subprocess.run(["git", "apply", "--directory=" + SOURCE.relative_to(ROOT).as_posix(), "-"],
+                       cwd=ROOT, input=patch, check=True)
+        marker.write_text(revisions, encoding="utf-8")
+    elif marker.read_text(encoding="utf-8") != revisions:
+        raise SystemExit(f"Move {OUT} aside before changing pinned revisions")
+    subprocess.run(["git", "apply", "--reverse", "--check",
+                    "--directory=" + SOURCE.relative_to(ROOT).as_posix(), "-"],
+                   cwd=ROOT, input=patch, check=True)
+    exporter = "godot_patches/m0/LeanClrM0Export.cs"
+    adapt(SDK / exporter, MONO / "editor/GodotTools/GodotTools/Export/LeanClrM0Export.cs",
+          (spec["godot"]["commit"], GODOT_REV, 1))
+    spec["godot"] = dict(repository=spec["godot"]["repository"], version="4.8.stable", commit=GODOT_REV)
+    (OUT / "dependencies.json").write_text(json.dumps(spec, indent=2), encoding="utf-8")
+    backend = "godot_patches/m1/leanclr_backend.cpp"
+    adapt(SDK / backend, OUT / backend, (", 37>", f", {len(table)}>", 2),
+          ("if constexpr (!std::is_void_v<R>) {",
+           'static const bool trace = OS::get_singleton()->has_environment("DDOVE_TRACE_CALLBACKS");\n'
+           '\t\tif (trace) { print_line(String("DDOVE_CALLBACK ") + method_names[Index]); }\n'
+           '\t\tif constexpr (!std::is_void_v<R>) {', 1))
+    adapt(SDK / "tools/prepare_m1_backend.py", TOOLS / "prepare_m1_backend.py",
+          ("assert len(fields) == 37", f"assert len(fields) == {len(table)}", 1),
+          ("unmanaged<(.*?)>", "unmanaged<([^;]*?)>", 1))
+    adapt(SDK / "tools/prepare_m1_managed.py", TOOLS / "prepare_m1_managed.py",
+          ("4.7.2.0", "4.8.0.0", 1), ("4.7.2-stable", "4.8-stable", 2))
+    fixture = BUILD / "signature-fixture"
+    fixture.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(HERE / "TrampolineSignatures.cs", fixture / "TrampolineSignatures.cs")
+
+
+def build_managed(editor, bcl, table):
+    run(PYTHON, "-c", "import sys; sys.path.insert(0,sys.argv[1]); import build_assemblies; "
+        "build_assemblies.generate_sdk_package_versions()", MONO / "build_scripts")
+    for generator in ["glue/GodotSharp/Godot.SourceGenerators.Internal",
+                      "editor/Godot.NET.Sdk/Godot.SourceGenerators"]:
+        run("dotnet", "build", MONO / generator, "-c", "Debug", "--nologo")
+    run(PYTHON, TOOLS / "prepare_m1_managed.py", "--godot-mono", editor.parent, "--sample", godot.SAMPLE)
+    run("dotnet", "build", LEAN / "src/leanaot/LeanAOT/LeanAOT.csproj", "-c", "Release",
+        "--nologo", LEANCLR_OUT_ROOT=str(AOT))
+    run("dotnet", AOT / "dotnet/LeanAOT/Release/net8.0/LeanAOT.dll",
+        "--leanaot-runtime-api-profile", "coreclr-net10",
+        "-d", BUILD / "signature-fixture/bin/Release/net10.0", "-d", bcl,
+        "-a", "GodotSharpEditor", "-o", BUILD / "calli", "--calli-bridges-only")
+    bridges = json.loads((BUILD / "calli/calli_bridges.json").read_text(encoding="utf-8"))
+    sites = bridges["sites"]
+    if (not bridges["bridge_count"] or any(site["status"] != "generated" for site in sites)
+            or not all(any(f"TrampolineSignatures::{kind}(" in site["method"] for site in sites)
+                       for kind in ("Method", "Property", "Signal"))):
+        raise ValueError("Missing or unsupported unmanaged call sites")
+    run(PYTHON, TOOLS / "prepare_m1_backend.py")
+    generated = (MONO / "leanclr_backend_callbacks.inc").read_text(encoding="utf-8")
+    for index, (field, count) in enumerate(table.items()):
+        method = field.split("_", 1)[1]
+        line = next(s for s in generated.splitlines() if f"!bind({index}, " in s)
+        if f'"{method}", {count})' not in line or f"callbacks.{field} = Callback<{index}," not in generated:
+            raise ValueError(f"Incorrect generated binding: {field}")
+    print(f"Verified {len(table)} bindings and {bridges['bridge_count']} calli bridges.", flush=True)
+
+
+def build_native():
+    cmake = leanclr.cmake_path()
+    run(cmake, "-S", OUT / "native/m1", "-B", RUNTIME, "-A", "x64", f"-DLEANCLR_SOURCE_DIR={LEAN}")
+    run(cmake, "--build", RUNTIME, "--config", "Release", "--parallel", "4")
+    run(PYTHON, "-m", "SCons", "-C", SOURCE, "platform=windows", "target=template_release",
+        "arch=x86_64", "module_mono_enabled=yes", "modules_enabled_by_default=no",
+        "module_gdscript_enabled=yes", "module_freetype_enabled=yes", "module_svg_enabled=yes",
+        "module_text_server_fb_enabled=yes", "module_godot_physics_2d_enabled=yes",
+        "vulkan=no", "opengl3=yes", "d3d12=no", "accesskit=no", "angle=no", "debug_symbols=no",
+        "optimize=none", "lto=none", "extra_suffix=leanclr_m1", "-j", str(min(12, os.cpu_count() or 1)),
+        LEANCLR_GODOT_RUNTIME=str(RUNTIME), LEANCLR_GODOT_SOURCE=str(LEAN))
+
+
+def main():
+    if os.name != "nt":
+        raise SystemExit("This smoke player targets Windows x64")
+    os.environ["PYTHONUTF8"] = "1"
+    os.environ["PYTHONPATH"] = str(ROOT / ".local/scons")
+    run(PYTHON, "-c", "import SCons, zstandard")
+    spec, patch, table = verify()
+    bcl = leanclr.runtime_dir()
+    editor = godot.install()
+    if subprocess.check_output([editor, "--headless", "--version"], text=True).strip() != godot.VERSION:
+        raise SystemExit("Godot editor version mismatch")
+    prepare(spec, patch, table)
+    build_managed(editor, bcl, table)
+    build_native()
+    smoke(OUT, spec, editor, bcl, godot.SAMPLE)
+
+
+if __name__ == "__main__":
+    main()
