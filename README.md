@@ -26,7 +26,7 @@
 
 ## 开发入口
 
-游戏开发从 `Projects/Game/README.md` 进入。当前提供目录骨架和维护工具，尚未接入 Godot、LeanCLR 和 Fantasy。
+游戏开发从 `Projects/Game/README.md` 进入。引擎源码和本机开发环境按 [引擎工具与验证](Wiki/引擎工具.md) 准备。Godot 4.8 .NET 已通过最小 C# 场景测试，游戏仍处于工程骨架阶段。
 
 ## 常用命令
 

@@ -1,0 +1,4 @@
+[submodule "Engine/Godot"]
+	path = Engine/Godot
+	url = https://github.com/godotengine/godot.git
+	shallow = true
