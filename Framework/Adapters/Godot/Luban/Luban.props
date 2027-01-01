@@ -1,0 +1,7 @@
+<Project>
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../Assets/DDove.Assets.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../Luban/DDove.Luban.csproj" />
+    <Compile Include="$(MSBuildThisFileDirectory)LubanAssets.cs" Link="DDove/LubanAssets.cs" />
+  </ItemGroup>
+</Project>

@@ -32,6 +32,7 @@
 | 了解架构与接口 | [框架索引](Docs/framework_wiki/index.md) · [分仓与依赖](Docs/framework_wiki/架构/分仓与依赖.md) |
 | 接入本地与远程宿主 | [部署与通信](Docs/framework_wiki/架构/部署与通信.md) · [适配边界](Docs/framework_wiki/架构/适配边界.md) |
 | 按地址加载场景、纹理和管理句柄 | [Godot 资源管理](Docs/framework_wiki/资源管理.md) |
+| 导出配置和读取强类型表 | [Luban 配置](Docs/framework_wiki/Luban配置.md) |
 | 研究旧项目经验与选型 | [研究 Wiki](Docs/research_wiki/index.md) |
 | 恢复目录和维护版本 | [工作目录](Docs/framework_wiki/工作目录.md) · [Wiki 维护](Docs/framework_wiki/维护.md) |
 

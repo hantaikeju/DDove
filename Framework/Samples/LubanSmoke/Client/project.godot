@@ -1,0 +1,11 @@
+config_version=5
+
+[application]
+config/name="LubanSmoke"
+run/main_scene="res://Main.tscn"
+
+[dotnet]
+project/assembly_name="LubanSmoke"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"

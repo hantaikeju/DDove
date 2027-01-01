@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LubanRoot>../../../ThirdParty/Luban.Runtime</LubanRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(LubanRoot)/Runtime/BeanBase.cs;$(LubanRoot)/Runtime/ByteBuf.cs;$(LubanRoot)/Runtime/StringUtil.cs" />
+    <None Include="$(LubanRoot)/LICENSE" Link="Luban-LICENSE.txt"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="CheckLuban" BeforeTargets="CoreCompile" Condition="!Exists('$(LubanRoot)/Runtime/ByteBuf.cs')">
+    <Error Text="Run git submodule update --init ThirdParty/Luban.Runtime in DDove." />
+  </Target>
+</Project>

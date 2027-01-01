@@ -1,0 +1,5 @@
+﻿##var,id,label,serial,serverNote
+##type,int,string,long,string
+##group,,c,,s
+##,主键,客户端标记,共享整数,服务端验证
+,7,山岚,9007199254740991,SERVER_ONLY_MARKER

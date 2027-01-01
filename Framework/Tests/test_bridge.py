@@ -72,6 +72,15 @@ class PlayerTests(unittest.TestCase):
             with self.subTest(code=code, log=log), self.assertRaises(RuntimeError):
                 player.verify_player(code, log, False, assets=True)
 
+    def test_luban_player_requires_table_read_and_clean_shutdown(self):
+        output = "\n".join([player.READY, "DDOVE_CALLBACK CallViaTrampoline", "DDOVE_CALLBACK FrameCallback",
+                            player.LUBAN_SUCCESS, "DDOVE_CALLBACK OnGodotShuttingDown"])
+        player.verify_player(0, output, False, luban=True)
+        for code, log in [(1, output), (0, output.rsplit("\n", 1)[0]),
+                          (0, output.replace(player.LUBAN_SUCCESS, player.ASSET_SUCCESS))]:
+            with self.subTest(code=code, log=log), self.assertRaises(RuntimeError):
+                player.verify_player(code, log, False, luban=True)
+
     def test_negative_case_requires_rejection_before_startup(self):
         rejection = "LEANCLR_PUBLICATION_REJECTED"
         player.verify_player(78, rejection, True)

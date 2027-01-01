@@ -55,7 +55,7 @@ def adapt(source, target, *changes):
     target.write_text(text, encoding="utf-8", newline="\n")
 
 
-def prepare(spec, patch, table, asset_dll=None):
+def prepare(spec, patch, table, libraries, sources, resources):
     # Keep SCons objects for subsequent builds, but never mix source revisions.
     marker = OUT / ".ddove-revisions"
     revisions = "\n".join([GODOT_REV, SDK_REV, spec["leanclr"]["commit"]])
@@ -86,10 +86,15 @@ def prepare(spec, patch, table, asset_dll=None):
           ("assert len(fields) == 37", f"assert len(fields) == {len(table)}", 1),
           ("unmanaged<(.*?)>", "unmanaged<([^;]*?)>", 1))
     changes = [("4.7.2.0", "4.8.0.0", 1), ("4.7.2-stable", "4.8-stable", 2)]
-    if asset_dll:
+    if libraries:
         anchor = '<Reference Include="DemoLogic">'
-        ref = f'<Reference Include="DDove.Assets"><HintPath>{asset_dll.as_posix()}</HintPath></Reference>'
-        changes.append((anchor, ref + anchor, 1))
+        refs = [f'<Reference Include="{dll.stem}"><HintPath>{dll.as_posix()}</HintPath></Reference>'
+                for dll in libraries]
+        refs.extend(f'<Compile Include="{path.as_posix()}" />' for path in sources)
+        changes.append((anchor, "".join(refs) + anchor, 1))
+        marker = "inputs.append(ROOT / 'managed/DemoLogic/Motion.cs')"
+        files = [p.as_posix() for p in libraries + sources + resources]
+        changes.append((marker, marker + f"\ninputs.extend(map(Path, {files!r}))", 1))
     adapt(SDK / "tools/prepare_m1_managed.py", TOOLS / "prepare_m1_managed.py", *changes)
     fixture = BUILD / "signature-fixture"
     fixture.mkdir(parents=True, exist_ok=True)
@@ -140,7 +145,9 @@ def build_native():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--assets", action="store_true", help="Build and run AssetSmoke with GameFrameX")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--assets", action="store_true", help="Build and run AssetSmoke with GameFrameX")
+    modes.add_argument("--luban", action="store_true", help="Build and run the Luban table sample")
     args = parser.parse_args()
     if os.name != "nt":
         raise SystemExit("This smoke player targets Windows x64")
@@ -153,13 +160,20 @@ def main():
     if subprocess.check_output([editor, "--headless", "--version"], text=True).strip() != godot.VERSION:
         raise SystemExit("Godot editor version mismatch")
     sample = godot.SAMPLE
-    asset_dll = None
-    if args.assets:
+    libraries, sources, resources = [], [], []
+    if args.assets or args.luban:
         sample = sample.parent / "AssetSmoke"
-        assets = HERE.parent / "Godot/Assets"
-        run("dotnet", "build", assets / "DDove.Assets.csproj", "-c", "Release", "--nologo")
-        asset_dll = assets / "bin/Release/net10.0/DDove.Assets.dll"
-    prepare(spec, patch, table, asset_dll)
+        projects = [HERE.parent / "Godot/Assets/DDove.Assets.csproj"]
+        if args.luban:
+            sample = sample.parent / "LubanSmoke/Client"
+            run(PYTHON, ROOT / "Tools/luban.py", sample.parent, "--check")
+            projects.append(HERE.parent / "Luban/DDove.Luban.csproj")
+            resources.append(sample / "Assets/Config/Tables.tres")
+            sources = [HERE.parent / "Godot/Luban/LubanAssets.cs", *sorted((sample / "Generated/Luban").rglob("*.cs"))]
+        for project in projects:
+            run("dotnet", "build", project, "-c", "Release", "--nologo")
+            libraries.append(project.parent / "bin/Release/net10.0" / (project.stem + ".dll"))
+    prepare(spec, patch, table, libraries, sources, resources)
     build_managed(editor, bcl, table, sample)
     build_native()
     smoke(OUT, spec, editor, bcl, sample)
