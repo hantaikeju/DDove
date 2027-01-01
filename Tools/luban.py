@@ -3,6 +3,7 @@ import argparse
 import base64
 from pathlib import Path
 import re
+import os
 import subprocess
 import tempfile
 
@@ -28,7 +29,7 @@ def resource(data):
     return "\n".join(lines) + "\n"
 
 
-def generate(game, target="client", check=False):
+def plan(game, target, full):
     game = game.resolve()
     config = game / "Config"
     if not (config / "luban.conf").is_file():
@@ -45,7 +46,7 @@ def generate(game, target="client", check=False):
     with tempfile.TemporaryDirectory(prefix="ddove-luban-") as tmp:
         stage = Path(tmp)
         data = stage / "Data"
-        subprocess.run([*install(), "--conf", "luban.conf", "-t", target, "-c", "cs-bin", "-d", "bin",
+        subprocess.run([*install(), "--conf", "luban.conf", "--strict", "--errorFormat", "json", "-t", target, "-c", "cs-bin", "-d", "bin",
                         "-x", f"outputCodeDir={stage / 'Code'}", "-x", f"outputDataDir={data}"],
                        cwd=config, check=True, timeout=120)
         outputs = {}
@@ -73,25 +74,71 @@ def generate(game, target="client", check=False):
             header = HEADER if path.suffix == ".cs" else RESOURCE_HEADER
             if not current.startswith(header.encode()):
                 raise ValueError(f"Refusing to overwrite handwritten file: {path}")
-        if current != content:
+        if not path.resolve().is_relative_to(dest.resolve()) or path.is_symlink():
+            raise ValueError(f"Unsafe output path: {path}")
+        if full or current != content:
             changed[path] = content
-    if check and (changed or stale):
-        raise ValueError("Outdated Luban outputs: " + ", ".join(str(p) for p in [*changed, *stale]))
-    for path, content in changed.items():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content)
-    for path in stale:
-        path.unlink()
-    print(f"Luban {target}: {len(outputs)} outputs, {len(changed)} changed, {len(stale)} obsolete")
+    if any(not p.resolve().is_relative_to(dest.resolve()) or p.is_symlink() for p in stale):
+        raise ValueError("Unsafe stale output path")
+    print(f"Luban {target}: {len(outputs)} outputs, {len(changed)} to write, {len(stale)} obsolete")
+    return changed, stale
+
+
+def replace(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        name = Path(tmp.name)
+        try:
+            tmp.write(data)
+        except OSError:
+            tmp.close()
+            name.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(name, path)
+    finally:
+        name.unlink(missing_ok=True)
+
+
+def generate(game, target="client", check=False, *, validate=False, full=False):
+    # Validate both targets before changing either of them.
+    changes = {}
+    for name in (("client", "server") if target == "both" else (target,)):
+        changed, stale = plan(game, name, full)
+        changes.update(changed)
+        changes.update(dict.fromkeys(stale))
+    if check and changes:
+        raise ValueError("Outdated Luban outputs: " + ", ".join(map(str, changes)))
+    if validate:
+        return
+    undo = {}
+    try:
+        for path, data in changes.items():
+            old = path.read_bytes() if path.exists() else None
+            if data is None:
+                path.unlink()
+            else:
+                replace(path, data)
+            undo[path] = old
+    except OSError:
+        for path, old in reversed(undo.items()):
+            if old is None:
+                path.unlink(missing_ok=True)
+            else:
+                replace(path, old)
+        raise
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", nargs="?", type=Path, default=SAMPLE)
-    parser.add_argument("--target", choices=("client", "server"), default="client")
-    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--target", choices=("client", "server", "both"), default="client")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--validate", action="store_true", help="Validate without writing or requiring up-to-date outputs")
+    mode.add_argument("--full", action="store_true", help="Rewrite every generated output")
     args = parser.parse_args()
     try:
-        generate(args.game, args.target, args.check)
+        generate(args.game, args.target, args.check, validate=args.validate, full=args.full)
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         raise SystemExit(str(error))

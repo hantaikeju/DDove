@@ -66,6 +66,42 @@ class LubanTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Tables.cs"):
             self.generate()
 
+    def test_validate_both_is_strict_and_read_only(self):
+        with patch.object(luban, "install", return_value=["cli"]), \
+                patch.object(luban.subprocess, "run", side_effect=self.fake_cli) as cli:
+            luban.generate(self.game, "both", validate=True)
+        self.assertEqual(cli.call_count, 2)
+        for call, target in zip(cli.call_args_list, ("client", "server")):
+            args = call.args[0]
+            self.assertIn("--strict", args)
+            self.assertEqual(args[args.index("-t") + 1], target)
+        self.assertFalse(self.resource.exists())
+        self.assertFalse((self.game / "Output").exists())
+
+    def test_server_validation_failure_leaves_client_alone(self):
+        with patch.object(luban, "plan", side_effect=[
+                ({self.resource: b"new"}, set()), ValueError("invalid ref")]):
+            with self.assertRaisesRegex(ValueError, "invalid ref"):
+                luban.generate(self.game, "both")
+        self.assertFalse(self.resource.exists())
+
+    def test_io_failure_rolls_back_deleted_new_and_changed_files(self):
+        self.generate()
+        old = self.resource.read_bytes()
+        extra = self.code / "Extra.cs"
+        stale = self.code / "Stale.cs"
+        stale.write_bytes(b"old")
+        blocked = self.game / "blocked"
+        blocked.write_bytes(b"file")
+        plans = [({self.resource: b"new", extra: b"new"}, {stale}),
+                 ({blocked / "data.bytes": b"invalid"}, set())]
+        with patch.object(luban, "plan", side_effect=plans):
+            with self.assertRaises(OSError):
+                luban.generate(self.game, "both")
+        self.assertEqual(self.resource.read_bytes(), old)
+        self.assertFalse(extra.exists())
+        self.assertEqual(stale.read_bytes(), b"old")
+
     def test_invalid_metadata_key_or_no_tables(self):
         with self.assertRaisesRegex(ValueError, "No client tables"):
             luban.resource(self.game)

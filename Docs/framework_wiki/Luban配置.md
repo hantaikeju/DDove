@@ -7,6 +7,31 @@ tags: [Luban, 配置, Godot, LeanCLR]
 
 游戏维护 `Config/` 中的 CSV、字段分组和生成的 `cfg.Tables`。DDove 提供导表工具、二进制读取和 Godot 资源适配。查看冒烟工程 `Framework/Tests/Smoke/Luban/`，其中 Client 和 Server 独立编译。
 
+## 用编辑器维护配置
+
+在 Windows x64 双击根目录的 `OpenLubanEditor.cmd`。首次启动用 Python 3 下载并校验隔离的 .NET SDK 11.0.101，然后编译 WinForms 工具。选择已经包含 `Config/luban.conf` 的游戏目录或其 `Config` 目录。最近一次的路径只保存在 `.local/`。命令行可直接传入项目路径，例如 `.\OpenLubanEditor.cmd Framework\Tests\Smoke\Luban`。首次校验或导出前先按下节准备 Luban。
+
+1. 选左侧已有数据表，或用「新建表」创建默认以 `id:int` 为主键的 map 表。新表和新类型确认后立即写入源文件。普通单元格和字段改动用 Ctrl+S 保存。在非编辑状态下用 Ctrl+V 粘贴制表符分隔的数据块。红色的行或字段将于保存时删除，再次点击可恢复。
+2. 双击列头编辑字段。选类型、分组和生成方式，可组合列表、集合、字典、单表或多表引用。引用目标下拉框来自可识别主键的 map 表，多表用英文逗号分隔。引用列表会分别生成列表分隔符和元素的 ref 表达式。已有复杂类型可直接改「Luban 类型」原文。保存后运行「仅校验」检查值和引用。
+3. 新建枚举或 Bean 时，选择 CSV 定义表或 XML。XML 支持模块名，首次自动登记空的 `Defines` 目录需要标准 JSON 格式的 luban.conf。已有未登记的定义或含注释的配置请先手工登记。已有 CSV 定义可在网格编辑，XML 在文本区编辑。点击「打开源文件」使用系统关联程序，外部修改后刷新。若磁盘内容变化，编辑器会拒绝覆盖。
+4. 选择客户端、服务端或双端。双端都校验成功才写入。导出覆盖生成物中的手改内容。工具先在临时目录完整生成并比较结果，增量只写差异，全量重写全部目标文件。两者都会清理过期生成物。写入遇到 I/O 错误时尝试恢复已替换的文件。
+
+| 操作 | 游戏目录参数之后的命令行选项 |
+| --- | --- |
+| 双端严格校验，允许生成物过期，保持目标目录不变 | `--target both --validate` |
+| 校验并检查已提交产物是否最新 | `--target client --check` |
+| 双端增量写入 | `--target both` |
+| 服务端全量重写 | `--target server --full` |
+
+首版面向 DDove 的 UTF-8 CSV 结构和单文件数据源。虚拟表格保留当前源文本、行偏移、最多 256 行解码缓存及编辑记录。字段助手要求存在 `##var`、`##type`、`##group`、`##`。尚未实现 Excel 内嵌编辑、完整 XML 可视化、反向引用图或按依赖跳过生成。复合数据源与高级定义通过原文件维护，最终由 Luban 严格校验。仅打开可信工程。
+
+编辑器回归测试在临时工程运行，包含 CSV 引号与换行、并发修改保护、字段删除恢复、枚举和 Bean、引用失败、只校验与差异导出。
+
+```powershell
+py -3 Tools/dotnet11.py build Tools/LubanEditor -c Release
+py -3 Tools/dotnet11.py Tools/LubanEditor/bin/Release/net11.0-windows/DDove.LubanEditor.dll --test .local/editor-test.txt
+```
+
 ## 准备与验证
 
 在 DDove 根目录准备 [Godot 4.8 .NET 与 .NET 10](引擎工具.md)。已有生成物时，客户端编译只需恢复两个子模块。首次导表需安装 7z 解压依赖。
