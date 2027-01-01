@@ -99,12 +99,9 @@ def check(root=BASE):
     framework = root == BASE
     docs = {root / n for n in ("README.md", "AGENTS.md", "Wiki/index.md")}
     docs.update((root / "Wiki").rglob("*.md"))
-    template = BASE / "Templates/Game"
     if framework:
         docs.update(KNOWLEDGE.rglob("*.md"))
-        docs.update((BASE / "Templates").rglob("*.md"))
-        docs.update([INDEX, KNOWLEDGE / "index.md", KNOWLEDGE / "AGENTS.md",
-                     template / "AGENTS.md", template / "Wiki/index.md"])
+        docs.update([INDEX, KNOWLEDGE / "index.md", KNOWLEDGE / "AGENTS.md"])
     pages = {p: read(p) for p in docs}
     refs = sources() if framework else {}
     errors = []
@@ -124,8 +121,6 @@ def check(root=BASE):
             item = (page.parent / unquote(link.split("#")[0])).resolve()
             if item not in docs or item.relative_to(root).as_posix() not in paths:
                 errors.append(f"{name} 链接无效 {link}")
-            elif page.is_relative_to(template) and not item.is_relative_to(template):
-                errors.append(f"模板不可独立复制 {link}")
             else:
                 queue.append(item)
         research = page.is_relative_to(KNOWLEDGE)

@@ -15,7 +15,7 @@ class LayoutTests(unittest.TestCase):
         cls.base = Path(tmp.name)
         source = Path(__file__).resolve().parents[1]
         cls.repo = cls.base / "GodotLeanCLR"
-        cls.game = cls.repo / "Projects/Demo"
+        cls.game = cls.repo / "Projects/Game"
         cls.tool = cls.repo / "Tools/workspace.py"
         # Use tracked files only, excluding machine paths and any installed SDKs.
         names = subprocess.check_output(
@@ -27,14 +27,29 @@ class LayoutTests(unittest.TestCase):
             path.parent.mkdir(exist_ok=True, parents=True)
             if (source / name).is_file():
                 shutil.copyfile(source / name, path)
-        shutil.copytree(cls.repo / "Templates/Game", cls.game)
-        for directory in [cls.repo, cls.game]:
-            subprocess.run(["git", "init", "-q", "-b", "main"], cwd=directory, check=True)
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=cls.repo, check=True)
         subprocess.run(["git", "add", "."], cwd=cls.repo, check=True)
         subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
                         "commit", "-qm", "fixture"], cwd=cls.repo, check=True)
-        cls.lock = cls.game / "DDove.lock"
         cls.head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=cls.repo).strip()
+        # Model a separate upstream without requiring a Game checkout in the framework.
+        upstream = cls.base / "upstream"
+        for folder in ("Client", "Server", "Shared", "Logic", "LocalServer", "Protocol",
+                       "Config", "Tools", "Build", "Tests", "Wiki"):
+            path = upstream / folder
+            path.mkdir(parents=True)
+            (path / ".gitkeep").touch()
+        (upstream / "README.md").write_text("[Agent](AGENTS.md) [Wiki](Wiki/index.md)")
+        (upstream / "AGENTS.md").touch()
+        (upstream / "Wiki/index.md").touch()
+        (upstream / "DDove.lock").write_bytes(cls.head + b"\n")
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=upstream, check=True)
+        subprocess.run(["git", "add", "."], cwd=upstream, check=True)
+        subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                        "commit", "-qm", "game"], cwd=upstream, check=True)
+        subprocess.run(["git", "clone", "-q", "--no-local", str(upstream), str(cls.game)],
+                       check=True)
+        cls.lock = cls.game / "DDove.lock"
 
     def execute(self, action, expected=0):
         result = subprocess.run([sys.executable, str(self.tool), action, str(self.game)],
@@ -51,7 +66,7 @@ class LayoutTests(unittest.TestCase):
     def test_nested_game_is_owned_only_by_its_repo(self):
         self.assertEqual(subprocess.check_output(
             ["git", "ls-files", "Projects"], cwd=self.repo), b"")
-        subprocess.run(["git", "check-ignore", "-q", "Projects/Demo/AGENTS.md"],
+        subprocess.run(["git", "check-ignore", "-q", "Projects/Game/AGENTS.md"],
                        cwd=self.repo, check=True)
         self.assertEqual(Path(subprocess.check_output(
             ["git", "rev-parse", "--show-toplevel"], cwd=self.game,
@@ -68,6 +83,19 @@ class LayoutTests(unittest.TestCase):
                                     capture_output=True, cwd=self.repo)
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(lock.read_bytes(), b"")
+
+    def test_fresh_copy_keeps_pin_and_rejects_cross_repo_links(self):
+        with tempfile.TemporaryDirectory(dir=self.game.parent) as folder:
+            subprocess.run(["git", "clone", "-q", "--no-local", str(self.game), folder],
+                           check=True)
+            copy = Path(folder)
+            command = [sys.executable, "../../Tools/workspace.py", "check", "."]
+            subprocess.run(command, cwd=copy, capture_output=True, check=True)
+            self.assertEqual((copy / "DDove.lock").read_bytes().strip(), self.head)
+            (copy / "Wiki/index.md").write_text("[outside](../../../README.md)")
+            result = subprocess.run(command, cwd=copy, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"../../../README.md", result.stderr)
 
     def test_pin_and_drift(self):
         self.execute("pin")
