@@ -153,7 +153,7 @@ def main():
     args = parser.parse_args()
     if args.action == "gui":
         from desktop import launch
-        launch("Versions")
+        launch("DDoveHub")
         return
     if args.action == "describe":
         print(json.dumps(describe(), ensure_ascii=False))

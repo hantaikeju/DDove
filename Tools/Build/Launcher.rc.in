@@ -16,10 +16,10 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "DDove - ${description}"
+      VALUE "FileDescription", "${description}"
       VALUE "FileVersion", "1.0.0"
-      VALUE "InternalName", "Open${tool}"
-      VALUE "OriginalFilename", "Open${tool}.exe"
+      VALUE "InternalName", "${tool}"
+      VALUE "OriginalFilename", "${tool}.exe"
       VALUE "ProductName", "DDove"
       VALUE "ProductVersion", "1.0.0"
     END

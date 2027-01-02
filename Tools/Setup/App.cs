@@ -72,8 +72,8 @@ namespace DDove.Setup
                 if (!ready) await Run();
                 else
                 {
-                    var exe = Path.Combine(Bootstrap.Home, @"Launchers\OpenVersions.exe");
-                    if (!File.Exists(exe)) { Get<TextBlock>("Status").Text="缺少 OpenVersions.exe"; return; }
+                    var exe = Path.Combine(Bootstrap.Home, @"Launchers\DDoveHub.exe");
+                    if (!File.Exists(exe)) { Get<TextBlock>("Status").Text="缺少 DDoveHub.exe"; return; }
                     Process.Start(exe);
                     window.Close();
                 }
@@ -109,8 +109,8 @@ namespace DDove.Setup
             int code=await Task.Run(() => Bootstrap.Run(!preview));
             ready=code==0; busy=false;
             Get<TextBlock>("Heading").Text=ready?"开发环境已就绪":"环境准备未完成";
-            Get<TextBlock>("Status").Text=ready?"可以打开版本管理，选择游戏工程。":"请查看日志，处理后重试。";
-            next.Content=ready?"打开版本管理":"重新检查并安装"; next.IsEnabled=true;
+            Get<TextBlock>("Status").Text=ready?"可以打开开发中心，选择游戏工程。":"请查看日志，处理后重试。";
+            next.Content=ready?"打开开发中心":"重新检查并安装"; next.IsEnabled=true;
             if (preview)
             {
                 window.UpdateLayout();

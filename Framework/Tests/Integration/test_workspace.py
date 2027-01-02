@@ -80,11 +80,12 @@ class LayoutTests(unittest.TestCase):
     def test_desktop_launchers_survive_a_fresh_checkout(self):
         folder = self.repo / "Launchers"
         self.assertEqual({p.name for p in folder.iterdir()},
-                         {"Setup.exe"} | {f"Open{tool}.exe" for tool in desktop.TOOLS})
-        for tool, (_, icon) in desktop.TOOLS.items():
+                         {"Setup.exe", "DDoveHub.exe", "LubanEditor.exe"})
+        for tool, (_, _, icon) in desktop.TOOLS.items():
             with self.subTest(tool=tool):
                 self.assertTrue((self.repo / "Tools/Desktop" / icon).is_file())
-                binary = (folder / f"Open{tool}.exe").read_bytes()
+                binary = (folder / f"{tool}.exe").read_bytes()
+                self.assertIn(f"{tool}.exe".encode("utf-16-le"), binary)
                 pe = int.from_bytes(binary[60:64], "little")
                 self.assertEqual(binary[pe:pe + 6], b"PE\0\0\x64\x86")  # Windows x64
                 self.assertEqual(binary[pe + 92:pe + 94], b"\x02\0")  # GUI subsystem
@@ -104,9 +105,9 @@ class LayoutTests(unittest.TestCase):
             config.parent.mkdir(parents=True)
             for tool in desktop.TOOLS:
                 with self.subTest(tool=tool):
-                    exe = root / "Launchers" / f"Open{tool}.exe"
+                    exe = root / "Launchers" / f"{tool}.exe"
                     shutil.copyfile(self.repo / "Launchers" / exe.name, exe)
-                    args = (["--editor", "net10"] if tool == "Versions" else []) + ["Projects/测试 & Game"]
+                    args = (["--editor", "net10"] if tool == "DDoveHub" else []) + ["Projects/测试 & Game"]
                     def run(env):
                         subprocess.run([exe, *args], cwd=tmp, env=env, check=True, timeout=15)
                         result = root / "args.json"

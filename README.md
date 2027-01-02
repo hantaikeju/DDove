@@ -15,7 +15,7 @@
 
 ## 第一次在 Windows 上开发
 
-双击 `Launchers/Setup.exe` 自动检查并补齐开发环境。完成后点「打开版本管理」。只做检查可运行 `.\Launchers\Setup.exe --check`，结果见 `Output/Setup.log`。详见 [一键准备开发环境](Docs/framework_wiki/工作目录.md#一键准备开发环境)。
+双击 `Launchers/Setup.exe` 自动检查并补齐开发环境。完成后点「打开开发中心」。只做检查可运行 `.\Launchers\Setup.exe --check`，结果见 `Output/Setup.log`。详见 [一键准备开发环境](Docs/framework_wiki/工作目录.md#一键准备开发环境)。
 
 ## 根目录速查
 
@@ -26,8 +26,8 @@
 | 查框架约定、研究经验 | `Docs/` 下的 [framework_wiki](Docs/framework_wiki/index.md) 和 [research_wiki](Docs/research_wiki/index.md) |
 | 查找环境配置 | `Environment/toolchain.json` 保存工具版本与校验值，`Environment/Local/` 保存本机设置。PowerShell 中运行 `.\Environment\Activate.ps1` 可加载 Python、Node.js 和 PATH。见 [环境配置](Docs/framework_wiki/工作目录.md#环境配置) |
 | 检查上游依赖 | `Engine/` 和 `ThirdParty/` |
-| 选择版本、启动 Godot | 双击 `Launchers/OpenVersions.exe`，选好工程后点「构建并打开」。直接启动可运行 `.\Launchers\OpenVersions.exe --editor`。参见 [引擎工具](Docs/framework_wiki/引擎工具.md) |
-| 编辑配置表 | 双击 `Launchers/OpenLubanEditor.exe`，选择已有的游戏工程。参见 [Luban 配置](Docs/framework_wiki/Luban配置.md) |
+| 选择版本、启动 Godot | 双击 `Launchers/DDoveHub.exe`，选好工程后点「构建并打开」。直接启动可运行 `.\Launchers\DDoveHub.exe --editor`。参见 [引擎工具](Docs/framework_wiki/引擎工具.md) |
+| 编辑配置表 | 双击 `Launchers/LubanEditor.exe`，选择已有的游戏工程。参见 [Luban 配置](Docs/framework_wiki/Luban配置.md) |
 | 运行工具、查找产物 | `Tools/` 和 `Output/` |
 
 ## 继续阅读

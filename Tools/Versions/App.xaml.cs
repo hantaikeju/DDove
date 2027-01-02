@@ -28,7 +28,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             if (test) File.WriteAllText(e.Args[1], ex.ToString());
-            else MessageBox.Show(ex.Message, "DDove · 启动失败");
+            else MessageBox.Show(ex.Message, "DDove Hub · 启动失败");
             Shutdown(1);
         }
     }

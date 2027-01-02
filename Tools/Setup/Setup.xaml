@@ -57,7 +57,7 @@
    </Border>
    <ProgressBar x:Name="Progress" Grid.Row="3" Height="3" VerticalAlignment="Bottom" Background="{DynamicResource Line}" Foreground="{DynamicResource Mint}" BorderThickness="0" Maximum="8"/>
    <DockPanel Grid.Row="4" VerticalAlignment="Bottom">
-    <Button x:Name="Next" DockPanel.Dock="Right" Background="#8AE5CB" Foreground="#112D27" FontWeight="SemiBold" Content="打开版本管理"/>
+    <Button x:Name="Next" DockPanel.Dock="Right" Background="#8AE5CB" Foreground="#112D27" FontWeight="SemiBold" Content="打开开发中心"/>
     <Button x:Name="Log" DockPanel.Dock="Right" Content="查看日志" Margin="0,0,10,0"/>
     <TextBlock x:Name="Status" Foreground="{DynamicResource Quiet}" FontSize="13" TextTrimming="CharacterEllipsis"/>
    </DockPanel>

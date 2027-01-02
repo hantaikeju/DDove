@@ -16,9 +16,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arguments, int) {
         return 1;
     }
     const std::wstring tool(name);
-    const std::wstring title = L"DDove · Open" + tool;
     auto error = [&](const std::wstring& message) {
-        MessageBoxW(nullptr, message.c_str(), title.c_str(), MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, message.c_str(), tool.c_str(), MB_OK | MB_ICONERROR);
         return 1;
     };
 
@@ -78,7 +77,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arguments, int) {
     GetExitCodeProcess(process.hProcess, &code);
     CloseHandle(process.hProcess);
     if (code)
-        return error(L"启动失败。请检查 Output\\Open" + tool +
+        return error(L"启动失败。请检查 Output\\" + tool +
                      L".log，或从工作区运行 py -3 Tools\\desktop.py " + tool + L"。");
     return 0;
 }

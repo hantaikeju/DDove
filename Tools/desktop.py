@@ -8,22 +8,23 @@ import dotnet11
 import workspace_env
 
 ROOT = dotnet11.ROOT
-# Tool folder and assembly suffix -> launcher description and icon in Desktop/.
+# Launcher name -> WPF project and assembly suffix, description, icon in Desktop/.
 TOOLS = {
-    "LubanEditor": ("Luban Editor", "LubanEditor.ico"),
-    "Versions": ("Godot and .NET versions", "DDove.ico"),
+    "LubanEditor": ("LubanEditor", "Luban Editor", "LubanEditor.ico"),
+    "DDoveHub": ("Versions", "DDove Hub", "DDove.ico"),
 }
 
 
 def launch(name, args=(), *, log=None):
     if name not in TOOLS:
         raise ValueError("Unknown desktop tool")
-    folder = ROOT / "Tools" / name
+    project = TOOLS[name][0]
+    folder = ROOT / "Tools" / project
     workspace_env.prepare()
     env = dotnet11.install()
     subprocess.run([dotnet11.EXE, "build", folder, "-c", "Release", "--nologo"],
                    env=env, cwd=ROOT, check=True, stdout=log, stderr=subprocess.STDOUT if log else None)
-    exe = folder / "bin/studio/Release/net11.0-windows" / f"DDove.{name}.exe"
+    exe = folder / "bin/studio/Release/net11.0-windows" / f"DDove.{project}.exe"
     subprocess.Popen([exe, *args], env=env, cwd=ROOT, close_fds=True)
 
 
@@ -35,7 +36,7 @@ if __name__ == "__main__":
     options = parser.parse_args()
     try:
         if options.windowed:
-            path = ROOT / "Output" / f"Open{options.tool}.log"
+            path = ROOT / "Output" / f"{options.tool}.log"
             path.parent.mkdir(exist_ok=True)
             with path.open("w", encoding="utf-8", buffering=1) as log, redirect_stdout(log), redirect_stderr(log):
                 try:

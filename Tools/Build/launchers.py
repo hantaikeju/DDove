@@ -37,12 +37,11 @@ def build():
     run("cl.exe", "/nologo", "/std:c++20", "/utf-8", "/W4", "/O1", "/MT", "/EHsc", "/Brepro",
         "/c", "/Fo" + str(obj), "Launcher.cpp")
     template = Template((HERE / "Launcher.rc.in").read_text(encoding="utf-8"))
-    for tool, (description, icon) in TOOLS.items():
-        name = "Open" + tool
+    for name, (_, description, icon) in TOOLS.items():
         target = ROOT / "Launchers" / (name + ".exe")
         rc = out / (name + ".rc")
         resource = out / (name + ".res")
-        rc.write_text(template.substitute(tool=tool, description=description, icon=icon), encoding="utf-8")
+        rc.write_text(template.substitute(tool=name, description=description, icon=icon), encoding="utf-8")
         run("rc.exe", "/nologo", "/c65001", "/fo", resource, rc)
         run("link.exe", "/nologo", "/SUBSYSTEM:WINDOWS", "/Brepro", "/OUT:" + str(target),
             obj, resource, "kernel32.lib", "user32.lib", "windowsapp.lib")
