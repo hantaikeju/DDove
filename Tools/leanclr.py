@@ -7,12 +7,14 @@ import shutil
 import subprocess
 
 import sdk_env
+import workspace_env
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "Engine/LeanCLR"
 OUT = ROOT / "Output/LeanCLR"
-BCL = "10.0.8"
-CORELIB_SHA = "5b6700e2802afdb2cc4863b096760a66442e89fd6ee5edb718c697ae5cf33ddc"
+PIN = workspace_env.toolchain()["net10"]
+BCL = PIN["runtime"]
+CORELIB_SHA = PIN["coreLibSha256"]
 SMOKE = "ManagedNet10.Smoke"
 
 

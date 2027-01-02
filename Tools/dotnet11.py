@@ -10,12 +10,13 @@ import urllib.request
 import zipfile
 
 import sdk_env
+import workspace_env
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "11.0.101"
-RUNTIME = "11.0.1"
-SHA512 = ("990af75124d50732a6a9455cef83ed6bdccb47e46a0aec558cddebcc7767efb7"
-          "e2d84e1464dbf14f9343d00fbbee24ab43d3a82be0752e0736103a6be73d788f")
+PIN = workspace_env.toolchain()["net11"]
+VERSION = PIN["sdk"]
+RUNTIME = PIN["runtime"]
+SHA512 = PIN["sdkSha512"]
 HOME = ROOT / ".local/tools" / ("dotnet-" + VERSION)
 EXE = HOME / "dotnet.exe"
 

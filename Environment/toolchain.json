@@ -1,0 +1,21 @@
+{
+  "defaultNet": "10",
+  "godot": {
+    "release": "4.8-stable",
+    "version": "4.8.stable.mono.official.6b1d9928d",
+    "sha256": "b541d52f0da14d4e568d1bea2a60f3d3d35fd3598d9ccf18c831ba5b276dadf6"
+  },
+  "net10": {
+    "runtime": "10.0.8",
+    "coreLibSha256": "5b6700e2802afdb2cc4863b096760a66442e89fd6ee5edb718c697ae5cf33ddc"
+  },
+  "net11": {
+    "sdk": "11.0.101",
+    "runtime": "11.0.1",
+    "sdkSha512": "990af75124d50732a6a9455cef83ed6bdccb47e46a0aec558cddebcc7767efb7e2d84e1464dbf14f9343d00fbbee24ab43d3a82be0752e0736103a6be73d788f"
+  },
+  "luban": {
+    "version": "5.3.0",
+    "sha256": "8daac7193f8b4e1676790eb37360dc154ead5a1fdef62d0d26a358fa44711006"
+  }
+}

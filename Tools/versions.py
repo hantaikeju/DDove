@@ -11,10 +11,11 @@ import check_net11
 import dotnet11
 import godot
 import leanclr
+import workspace_env
 
 ROOT = godot.ROOT
-SETTINGS = ROOT / ".local/versions.json"
-DEFAULT_NET = "10"
+SETTINGS = workspace_env.LOCAL / "versions.json"
+DEFAULT_NET = workspace_env.toolchain()["defaultNet"]
 BUILDER = ROOT / "Framework/Adapters/LeanCLR.Godot/build.py"
 SAMPLES = {"basic": "基础场景", "assets": "资源与 UI", "luban": "Luban 读表", "all": "全部三个样例"}
 PYTHON = Path(sys.executable).with_name("python.exe") if sys.platform == "win32" else Path(sys.executable)
@@ -51,10 +52,12 @@ class Selection:
         Path(f.name).replace(path)
 
 
-def load(path=SETTINGS):
+def load(path=None):
+    if path is None:
+        path = workspace_env.read_path("versions.json")
     if not path.exists():
         return Selection()
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
     if not isinstance(data, dict) or set(data) != set(asdict(Selection())):
         raise ValueError("本机版本配置不完整，请重新保存。")
     return Selection(**data)
@@ -119,7 +122,7 @@ def execute(selection, action, project=None, sample="basic"):
         subprocess.run(cmd, cwd=ROOT, check=True)
 
 
-def describe(path=SETTINGS):
+def describe(path=None):
     """One source of truth for the CLI and the desktop version selectors."""
     error = ""
     try:

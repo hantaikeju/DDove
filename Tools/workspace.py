@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 import wiki
+import workspace_env
 
 ROOT = wiki.BASE
 UPSTREAM = ("Engine/Godot", "Engine/LeanCLR", "ThirdParty/Fantasy")
@@ -63,10 +64,12 @@ def main():
                 path.mkdir(parents=True, exist_ok=True)
             if not path.is_dir():
                 raise ValueError(f"目录路径冲突 {path}")
-        print("本地工作目录已就绪。没有下载依赖或切换版本。")
+        workspace_env.prepare()
+        print("本地工作目录与环境配置已就绪。没有下载依赖或切换版本。")
         return
 
     wiki.check()
+    workspace_env.toolchain()
     missing = [name for name in FRAMEWORK_DIRS if not (ROOT / name).is_dir()]
     if missing:
         raise ValueError("缺少框架目录 " + ", ".join(missing))

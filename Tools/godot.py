@@ -8,10 +8,13 @@ import tempfile
 import urllib.request
 import zipfile
 
+import workspace_env
+
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Godot_v4.8-stable_mono_win64"
-SHA256 = "b541d52f0da14d4e568d1bea2a60f3d3d35fd3598d9ccf18c831ba5b276dadf6"
-VERSION = "4.8.stable.mono.official.6b1d9928d"
+PIN = workspace_env.toolchain()["godot"]
+NAME = f"Godot_v{PIN['release']}_mono_win64"
+SHA256 = PIN["sha256"]
+VERSION = PIN["version"]
 LOCAL = ROOT / ".local"
 SAMPLE = ROOT / "Framework/Tests/Smoke/Godot"
 
@@ -22,7 +25,7 @@ def install():
     tools.mkdir(parents=True, exist_ok=True)
     archive.parent.mkdir(exist_ok=True)
     if not archive.exists():
-        url = f"https://godot-releases.nbg1.your-objectstorage.com/4.8-stable/{archive.name}"
+        url = f"https://godot-releases.nbg1.your-objectstorage.com/{PIN['release']}/{archive.name}"
         with tempfile.TemporaryDirectory(dir=archive.parent) as tmp:
             path = Path(tmp) / archive.name
             with urllib.request.urlopen(url, timeout=120) as response, path.open("wb") as out:

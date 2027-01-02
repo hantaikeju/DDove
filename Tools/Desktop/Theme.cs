@@ -9,7 +9,7 @@ public enum Appearance { Dark, Light, System }
 
 public static class Theme
 {
-    static readonly string Setting = Path.Combine(Workspace.Home, ".local", "desktop-appearance.txt");
+    static readonly string Setting = Path.Combine(Workspace.LocalSettings, "desktop-appearance.txt");
     static readonly string Legacy = Path.Combine(Workspace.Home, ".local", "luban-appearance.txt");
     public static Appearance Mode { get; private set; }
     public static bool Dark { get; private set; }

@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 import dotnet11
+import workspace_env
 
 ROOT = dotnet11.ROOT
 # Tool folder and assembly suffix -> launcher description and icon in Desktop/.
@@ -18,6 +19,7 @@ def launch(name, args=(), *, log=None):
     if name not in TOOLS:
         raise ValueError("Unknown desktop tool")
     folder = ROOT / "Tools" / name
+    workspace_env.prepare()
     env = dotnet11.install()
     subprocess.run([dotnet11.EXE, "build", folder, "-c", "Release", "--nologo"],
                    env=env, cwd=ROOT, check=True, stdout=log, stderr=subprocess.STDOUT if log else None)

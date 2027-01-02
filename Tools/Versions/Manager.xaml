@@ -48,6 +48,7 @@
    <Grid.RowDefinitions><RowDefinition Height="49"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="60"/></Grid.RowDefinitions>
    <DockPanel Margin="22,3,7,0">
      <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" WindowChrome.IsHitTestVisibleInChrome="True">
+       <Button x:Name="EnvironmentButton" Style="{StaticResource Tool}" Tag="Folder" ToolTip="打开环境配置目录" AutomationProperties.Name="打开环境配置目录" Margin="0,0,6,0"/>
        <Button x:Name="ThemeButton" Margin="0,0,10,0" ToolTip="外观"/>
        <Button x:Name="Min" Style="{StaticResource Tool}" Width="39" Tag="Minus" ToolTip="最小化"/>
        <Button x:Name="Max" Style="{StaticResource Tool}" Width="39" Tag="Max" ToolTip="最大化 / 还原"/>

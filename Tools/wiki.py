@@ -7,6 +7,8 @@ import re
 import sys
 from urllib.parse import unquote
 
+import workspace_env
+
 BASE = Path(__file__).resolve().parents[1]
 LOCAL = BASE / ".local"
 FRAMEWORK_WIKI = BASE / "Docs/framework_wiki"
@@ -45,7 +47,7 @@ def metadata(path):
 
 
 def inventory(write):
-    roots = json.loads(read(LOCAL / "roots.json"))
+    roots = json.loads(read(workspace_env.read_path("roots.json")))
     selected = sources()
     rows = ["# 历史资料目录", "",
             "按编号回查原文。原始路径相对于各组的本地资料根目录，绝对路径只保存在本机。"
@@ -81,6 +83,7 @@ def inventory(write):
             name = path.relative_to(root).as_posix()
             local.append(f"- {chosen.get(path, '···')} [{name}]({path.as_uri()})")
             total += 1
+    LOCAL.mkdir(exist_ok=True)
     (LOCAL / "原文导航.md").write_text("\n".join(local) + "\n", encoding="utf-8")
     expected = "\n".join(rows) + "\n"
     print(f"本机索引 {total} 篇，专题引用 {len(selected)} 篇")

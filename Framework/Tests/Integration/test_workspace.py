@@ -119,6 +119,53 @@ class LayoutTests(unittest.TestCase):
                 project = (path / "project.godot").read_text(encoding="utf-8")
                 self.assertIn(f'assembly_name="{name}"', project)
 
+    def test_environment_migration_and_version_overrides(self):
+        # Use an isolated copy so this checkout's actual preferences never enter the test.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(self.repo / "Tools", root / "Tools")
+            shutil.copytree(self.repo / "Environment", root / "Environment")
+            old = root / ".local"
+            old.mkdir()
+            local = root / "Environment/Local"
+            local.mkdir(exist_ok=True)
+            (local / "desktop-appearance.txt").write_text("Light")
+            (old / "desktop-appearance.txt").write_text("Dark")
+            (old / "roots.json").write_text("{}")
+            (old / "luban-editor-last.txt").write_text("project")
+            (old / "cache.zip").touch()
+            cli = [sys.executable, "Tools/versions.py"]
+            def profile():
+                result = subprocess.check_output([*cli, "describe"], cwd=root)
+                return json.loads(result)["current"]
+            defaults = profile()
+            self.assertEqual((defaults["development"], defaults["release"]), ("10", "10"))
+            legacy = dict(defaults, development="11")
+            (old / "versions.json").write_text(json.dumps(legacy))
+            self.assertEqual(profile(), legacy)
+            subprocess.run([sys.executable, "-c",
+                            "import workspace_env as w; w.prepare(); w.prepare()"],
+                           cwd=root / "Tools", check=True)
+            self.assertEqual(profile(), legacy)
+            self.assertFalse((old / "versions.json").exists())
+            self.assertEqual((local / "roots.json").read_text(), "{}")
+            self.assertEqual((local / "luban-editor-last.txt").read_text(), "project")
+            self.assertEqual((local / "desktop-appearance.txt").read_text(), "Light")
+            self.assertEqual((old / "desktop-appearance.txt").read_text(), "Dark")
+            self.assertTrue((old / "cache.zip").exists())
+            subprocess.run([*cli, "save", "--development", "10", "--release", "10"], cwd=root, check=True)
+            self.assertEqual(json.loads((local / "versions.json").read_text()), defaults)
+            self.assertEqual(profile(), defaults)
+
+    def test_environment_preferences_are_private(self):
+        paths = ["Environment/Local/versions.json", "Environment/Local/roots.json",
+                 "Environment/Local/luban-editor-last.txt", "Environment/Local/desktop-appearance.txt"]
+        ignored = subprocess.check_output(["git", "check-ignore", "--", *paths], cwd=self.repo)
+        self.assertEqual(ignored.decode().splitlines(), paths)
+        tracked = subprocess.check_output(["git", "ls-files", "Environment"], cwd=self.repo)
+        self.assertIn("Environment/toolchain.json", tracked.decode().splitlines())
+        self.assertNotIn("Environment/Local/", tracked.decode())
+
     def test_prepare_is_idempotent(self):
         self.execute("prepare")
         self.execute("prepare")

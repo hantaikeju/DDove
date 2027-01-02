@@ -11,7 +11,7 @@ namespace DDove.LubanEditor;
 internal partial class Editor
 {
     internal static readonly string Home = Workspace.Home;
-    static readonly string Last = Path.Combine(Home, ".local", "luban-editor-last.txt");
+    static readonly string Last = Path.Combine(Workspace.LocalSettings, "luban-editor-last.txt");
     internal static async Task<(int Exit, string Log)> Generate(string game, string target, bool validate, bool full)
     {
         var start = new ProcessStartInfo("py")

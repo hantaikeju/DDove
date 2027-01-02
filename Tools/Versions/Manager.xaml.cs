@@ -25,6 +25,7 @@ internal partial class Manager : Window
         StateChanged += (_, _) => Root.Margin = new Thickness(WindowState == WindowState.Maximized ? 7 : 0);
         Closing += (_, e) => { if (busy) { e.Cancel = true; ShowStatus("请等待当前任务结束再关闭窗口"); } };
         Activated += (_, _) => Safe(() => { Theme.Reload(); UpdateTheme(); });
+        EnvironmentButton.Click += (_, _) => Safe(() => OpenFolder(Workspace.EnvironmentFolder));
         ThemeButton.Click += (_, _) => Menus.AppearanceMenu(ThemeButton, false, Safe, mode => { Theme.Apply(mode); UpdateTheme(); });
         UpdateTheme();
         foreach (var radio in new[] { Dev10, Dev11, Release10, Release11 })

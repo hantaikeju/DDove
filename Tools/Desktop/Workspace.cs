@@ -5,6 +5,9 @@ namespace DDove.Desktop;
 public static class Workspace
 {
     public static string Home { get; } = FindHome();
+    public static string EnvironmentFolder => Path.Combine(Home, "Environment");
+    public static string LocalSettings => Path.Combine(EnvironmentFolder, "Local");
+
     static string FindHome()
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)

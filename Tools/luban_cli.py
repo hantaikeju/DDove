@@ -6,9 +6,12 @@ import subprocess
 import tempfile
 import urllib.request
 
+import workspace_env
+
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "5.3.0"
-DIGEST = "8daac7193f8b4e1676790eb37360dc154ead5a1fdef62d0d26a358fa44711006"
+PIN = workspace_env.toolchain()["luban"]
+VERSION = PIN["version"]
+DIGEST = PIN["sha256"]
 URL = f"https://github.com/focus-creative-games/luban/releases/download/v{VERSION}/Luban.7z"
 
 

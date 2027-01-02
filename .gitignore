@@ -1,4 +1,5 @@
 .local/
+/Environment/Local/
 .obsidian/
 __pycache__/
 *.pyc
