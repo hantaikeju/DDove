@@ -1,5 +1,6 @@
 """Build and start DDove WPF tools with the workspace SDK, independent of the shell's cwd."""
 import argparse
+from contextlib import redirect_stdout, redirect_stderr
 import subprocess
 import sys
 
@@ -9,23 +10,34 @@ ROOT = dotnet11.ROOT
 TOOLS = ("LubanEditor", "Versions")
 
 
-def launch(name, args=()):
+def launch(name, args=(), *, log=None):
     if name not in TOOLS:
         raise ValueError("Unknown desktop tool")
     folder = ROOT / "Tools" / name
     env = dotnet11.install()
     subprocess.run([dotnet11.EXE, "build", folder, "-c", "Release", "--nologo"],
-                   env=env, cwd=ROOT, check=True)
+                   env=env, cwd=ROOT, check=True, stdout=log, stderr=subprocess.STDOUT if log else None)
     exe = folder / "bin/studio/Release/net11.0-windows" / f"DDove.{name}.exe"
     subprocess.Popen([exe, *args], env=env, cwd=ROOT, close_fds=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--windowed", action="store_true")
     parser.add_argument("tool", choices=TOOLS)
     parser.add_argument("args", nargs=argparse.REMAINDER)
     options = parser.parse_args()
     try:
-        launch(options.tool, options.args)
+        if options.windowed:
+            path = ROOT / "Output" / f"Open{options.tool}.log"
+            path.parent.mkdir(exist_ok=True)
+            with path.open("w", encoding="utf-8", buffering=1) as log, redirect_stdout(log), redirect_stderr(log):
+                try:
+                    launch(options.tool, options.args, log=log)
+                except (OSError, subprocess.CalledProcessError, SystemExit) as exc:
+                    print(exc)
+                    raise
+        else:
+            launch(options.tool, options.args)
     except (OSError, subprocess.CalledProcessError) as exc:
         sys.exit(str(exc))

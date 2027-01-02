@@ -3,6 +3,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>DDove.Versions</AssemblyName>
+    <ApplicationIcon>../Desktop/DDove.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Desktop/Desktop.csproj" />

@@ -1,0 +1,26 @@
+#include <windows.h>
+1 ICON "../Desktop/DDove.ico"
+
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", "DDove - Godot and .NET versions"
+      VALUE "FileVersion", "1.0.0"
+      VALUE "InternalName", "OpenVersions"
+      VALUE "OriginalFilename", "OpenVersions.exe"
+      VALUE "ProductName", "DDove"
+      VALUE "ProductVersion", "1.0.0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
