@@ -10,6 +10,7 @@
   <SolidColorBrush x:Key="Quiet" Color="#B1B4BC"/>
   <SolidColorBrush x:Key="Line" Color="#383A3D"/>
   <SolidColorBrush x:Key="Mint" Color="#80DFC5"/>
+  <SolidColorBrush x:Key="SetupIcon" Color="#82CAFF"/>
   <SolidColorBrush x:Key="Danger" Color="#FFA393"/>
   <Style TargetType="TextBlock">
    <Setter Property="VerticalAlignment" Value="Center"/>
@@ -44,7 +45,7 @@
     <Button x:Name="Exit" DockPanel.Dock="Right" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="13" Background="Transparent" Padding="10,0" ToolTip="关闭"/>
     <Button x:Name="Min" DockPanel.Dock="Right" Content="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="13" Background="Transparent" Padding="10,0" ToolTip="最小化"/>
     <TextBlock DockPanel.Dock="Right" Text="Windows   /   x64" Margin="0,0,20,0" FontSize="12" Foreground="{DynamicResource Quiet}"/>
-    <Path VerticalAlignment="Center" Stroke="{DynamicResource Mint}" StrokeThickness="1.9" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M1,6 L11,1 21,6 11,11 Z M1,11 L11,16 21,11 M1,16 L11,21 21,16"/>
+    <Path VerticalAlignment="Center" Stroke="{DynamicResource SetupIcon}" StrokeThickness="2.3" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M11,2 V14 M5.5,8.5 L11,14 16.5,8.5 M2,14 V18 Q2,20 4,20 H18 Q20,20 20,18 V14"/>
     <TextBlock Text="DDove" FontWeight="SemiBold" FontSize="16" Margin="10,0,0,0"/>
    </DockPanel>
    <StackPanel Grid.Row="1" VerticalAlignment="Center">

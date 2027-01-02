@@ -38,7 +38,7 @@ namespace DDove.Setup
                 @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1))))
             {
                 foreach (var pair in new Dictionary<string,string> {{"Canvas","#FFFFFF"},{"Panel","#F6F6F7"},
-                         {"Text","#202124"},{"Quiet","#60646D"},{"Line","#E0E2E6"},{"Mint","#087A60"},{"Danger","#B83829"}})
+                         {"Text","#202124"},{"Quiet","#60646D"},{"Line","#E0E2E6"},{"Mint","#087A60"},{"SetupIcon","#146AC1"},{"Danger","#B83829"}})
                     window.Resources[pair.Key] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(pair.Value));
             }
             foreach (var item in labels)

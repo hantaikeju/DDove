@@ -21,7 +21,7 @@ def build():
     out = ROOT / "Launchers/Setup.exe"
     subprocess.run([dotnet11.EXE, csc, "/nologo", "/nostdlib", "/noconfig", "/target:winexe",
                     "/platform:x64", "/optimize+", "/deterministic", "/utf8output", "/codepage:65001",
-                    "/win32icon:../Desktop/DDove.ico", "/resource:Setup.xaml,Setup.xaml", "/out:" + str(out),
+                    "/win32icon:../Desktop/Setup.ico", "/resource:Setup.xaml,Setup.xaml", "/out:" + str(out),
                     *["/reference:" + str(refs / (name + ".dll")) for name in assemblies],
                     "Bootstrap.cs", "App.cs"], check=True, cwd=HERE, env=dotnet11.install())
     print(out)
