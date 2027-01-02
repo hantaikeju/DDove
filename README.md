@@ -13,6 +13,10 @@
 
 把回血量从 20 改为 30，只改游戏的 `Config/`。调整满血时能否喝药，改 `Logic/`。需要让所有订阅都能统一释放时，再考虑改 Core。网络和 Godot 接入各有独立模块，见 [框架边界](Docs/framework_wiki/架构/分仓与依赖.md)。
 
+## 第一次在 Windows 上开发
+
+双击 `Launchers/Setup.exe` 自动检查并补齐开发环境。完成后点「打开版本管理」。只做检查可运行 `.\Launchers\Setup.exe --check`，结果见 `Output/Setup.log`。详见 [一键准备开发环境](Docs/framework_wiki/工作目录.md#一键准备开发环境)。
+
 ## 根目录速查
 
 | 要做的事 | 入口 |

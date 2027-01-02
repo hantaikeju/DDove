@@ -15,15 +15,11 @@ DIGEST = PIN["sha256"]
 URL = f"https://github.com/focus-creative-games/luban/releases/download/v{VERSION}/Luban.7z"
 
 
-def install():
+def install(extractor=None):
     local = ROOT / ".local"
     folder = local / "tools" / f"luban-{VERSION}"
     dll = folder / "Luban/Luban.dll"
     if not dll.exists():
-        try:
-            import py7zr
-        except ImportError:
-            raise SystemExit("First setup needs py7zr. Run py -3 -m pip install py7zr==1.1.3")
         archive = local / "downloads" / f"Luban-{VERSION}.7z"
         archive.parent.mkdir(parents=True, exist_ok=True)
         folder.parent.mkdir(parents=True, exist_ok=True)
@@ -37,8 +33,15 @@ def install():
             if source != archive:
                 source.replace(archive)
             staged = Path(tmp) / "cli"
-            with py7zr.SevenZipFile(archive) as package:
-                package.extractall(staged)
+            if extractor:
+                subprocess.run([extractor, "x", "-y", "-sccUTF-8", "-o" + str(staged), archive], check=True)
+            else:
+                try:
+                    import py7zr
+                except ImportError:
+                    raise SystemExit("Run Launchers/Setup.exe to install Luban.")
+                with py7zr.SevenZipFile(archive) as package:
+                    package.extractall(staged)
             if not (staged / "Luban/Luban.dll").is_file():
                 raise SystemExit("Unexpected Luban archive layout")
             staged.rename(folder)

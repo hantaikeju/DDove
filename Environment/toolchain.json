@@ -7,7 +7,9 @@
   },
   "net10": {
     "runtime": "10.0.8",
-    "coreLibSha256": "5b6700e2802afdb2cc4863b096760a66442e89fd6ee5edb718c697ae5cf33ddc"
+    "coreLibSha256": "5b6700e2802afdb2cc4863b096760a66442e89fd6ee5edb718c697ae5cf33ddc",
+    "sdk": "10.0.300",
+    "sdkSha512": "32446eddffc5a485f58f9d79cdab3a1a9adab4adc2ef0e4c787cfbb2465020d50beaadc54d40f0850e2e0089edd09864d12d6c19c526319819d57a4c00d38518"
   },
   "net11": {
     "sdk": "11.0.101",
@@ -17,5 +19,22 @@
   "luban": {
     "version": "5.3.0",
     "sha256": "8daac7193f8b4e1676790eb37360dc154ead5a1fdef62d0d26a358fa44711006"
+  },
+  "python": {
+    "version": "3.13.17",
+    "sha256": "dce409744b088f94c6e37ba41f8100c384c27e029e843237364c602d30d475e5"
+  },
+  "node": {
+    "version": "24.19.0",
+    "sha256": "57f71ab3652e797d84acddc79c81cc9ff1c6ddb2a1974cdb83f00fee9bff4c73"
+  },
+  "mingit": {
+    "version": "2.56.1.2",
+    "tag": "2.56.1.windows.2",
+    "sha256": "e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28"
+  },
+  "sevenzip": {
+    "version": "26.07",
+    "sha256": "62eaefc9b69b9e9946438f552ba465521988c10611ed5e703e6bbb15747f2beb"
   }
 }

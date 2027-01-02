@@ -21,6 +21,11 @@ def toolchain():
         for key, fields, digest in (
             ("godot", ("release", "version"), "sha256"),
             ("net10", ("runtime",), "coreLibSha256"),
+            ("net10", ("sdk",), "sdkSha512"),
+            ("python", ("version",), "sha256"),
+            ("node", ("version",), "sha256"),
+            ("mingit", ("tag", "version"), "sha256"),
+            ("sevenzip", ("version",), "sha256"),
             ("net11", ("sdk", "runtime"), "sdkSha512"),
             ("luban", ("version",), "sha256"),
         ):

@@ -33,9 +33,16 @@ def cmake_path():
     return paths[0]
 
 
+def sdk10_root():
+    local = ROOT / ".local/tools" / ("dotnet-" + PIN["sdk"])
+    if os.environ.get("DDOVE_LEAN_DOTNET"):
+        return Path(os.environ["DDOVE_LEAN_DOTNET"])
+    return local if (local / "dotnet.exe").is_file() else Path(os.environ["ProgramFiles"]) / "dotnet"
+
+
 def sdk10_environment():
     """Resolve SDK 10 independently of the launching editor or terminal."""
-    root = Path(os.environ.get("DDOVE_LEAN_DOTNET", os.path.join(os.environ["ProgramFiles"], "dotnet")))
+    root = sdk10_root()
     if not (root / "dotnet.exe").is_file():
         raise SystemExit("Set DDOVE_LEAN_DOTNET to the .NET 10 installation directory")
     env = sdk_env.isolated(root)

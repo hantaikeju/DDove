@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 
-from workspace_env import LOCAL, ROOT
+from workspace_env import LOCAL, ROOT, toolchain
 
 CONFIG = LOCAL / "paths.json"
 
@@ -57,6 +57,9 @@ def environment(base, config=CONFIG, *, root=ROOT, strict=False):
     python = executable("python", Path(sys.executable))
     node = executable("node", None)
     folders = [python.parent]
+    sdk = root / ".local/tools" / ("dotnet-" + toolchain()["net10"]["sdk"])
+    if (sdk / "dotnet.exe").is_file():
+        folders.append(sdk)
     if node:
         folders.append(node.parent)
     scripts = python.parent / "Scripts"

@@ -1,0 +1,65 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="DDove  ·  环境准备" Width="684" Height="636" WindowStartupLocation="CenterScreen"
+ FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True"
+ WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent">
+ <Window.Resources>
+  <SolidColorBrush x:Key="Canvas" Color="#191A1D"/>
+  <SolidColorBrush x:Key="Panel" Color="#232528"/>
+  <SolidColorBrush x:Key="Text" Color="#F4F4F5"/>
+  <SolidColorBrush x:Key="Quiet" Color="#B1B4BC"/>
+  <SolidColorBrush x:Key="Line" Color="#383A3D"/>
+  <SolidColorBrush x:Key="Mint" Color="#80DFC5"/>
+  <SolidColorBrush x:Key="Danger" Color="#FFA393"/>
+  <Style TargetType="TextBlock">
+   <Setter Property="VerticalAlignment" Value="Center"/>
+   <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="Height" Value="35"/>
+   <Setter Property="Padding" Value="15,0"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+   <Setter Property="Background" Value="{DynamicResource Panel}"/>
+   <Setter Property="Template">
+    <Setter.Value><ControlTemplate TargetType="Button">
+     <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="9">
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".8"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".5"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value>
+   </Setter>
+  </Style>
+ </Window.Resources>
+ <Border Background="{DynamicResource Canvas}" BorderThickness="1" BorderBrush="{DynamicResource Line}" CornerRadius="16">
+  <Grid Margin="26,12,26,22">
+   <Grid.RowDefinitions>
+    <RowDefinition Height="36"/><RowDefinition Height="92"/><RowDefinition Height="*"/>
+    <RowDefinition Height="10"/><RowDefinition Height="57"/>
+   </Grid.RowDefinitions>
+   <DockPanel x:Name="TitleArea" Background="Transparent">
+    <Button x:Name="Exit" DockPanel.Dock="Right" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="13" Background="Transparent" Padding="10,0" ToolTip="关闭"/>
+    <Button x:Name="Min" DockPanel.Dock="Right" Content="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="13" Background="Transparent" Padding="10,0" ToolTip="最小化"/>
+    <TextBlock DockPanel.Dock="Right" Text="Windows   /   x64" Margin="0,0,20,0" FontSize="12" Foreground="{DynamicResource Quiet}"/>
+    <Path VerticalAlignment="Center" Stroke="{DynamicResource Mint}" StrokeThickness="1.9" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M1,6 L11,1 21,6 11,11 Z M1,11 L11,16 21,11 M1,16 L11,21 21,16"/>
+    <TextBlock Text="DDove" FontWeight="SemiBold" FontSize="16" Margin="10,0,0,0"/>
+   </DockPanel>
+   <StackPanel Grid.Row="1" VerticalAlignment="Center">
+    <TextBlock x:Name="Heading" FontSize="25" FontWeight="SemiBold" Text="准备开发环境"/>
+    <TextBlock Margin="0,6,0,0" FontSize="13" Foreground="{DynamicResource Quiet}" Text="复用已安装的工具，缺少的组件安装到工作区。系统 PATH 保持不变。"/>
+   </StackPanel>
+   <Border Grid.Row="2" CornerRadius="14" Background="{DynamicResource Panel}" BorderThickness="1" BorderBrush="{DynamicResource Line}" Padding="18,1">
+    <UniformGrid x:Name="Rows" Columns="1"/>
+   </Border>
+   <ProgressBar x:Name="Progress" Grid.Row="3" Height="3" VerticalAlignment="Bottom" Background="{DynamicResource Line}" Foreground="{DynamicResource Mint}" BorderThickness="0" Maximum="8"/>
+   <DockPanel Grid.Row="4" VerticalAlignment="Bottom">
+    <Button x:Name="Next" DockPanel.Dock="Right" Background="#8AE5CB" Foreground="#112D27" FontWeight="SemiBold" Content="打开版本管理"/>
+    <Button x:Name="Log" DockPanel.Dock="Right" Content="查看日志" Margin="0,0,10,0"/>
+    <TextBlock x:Name="Status" Foreground="{DynamicResource Quiet}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
+  </Grid>
+ </Border>
+</Window>

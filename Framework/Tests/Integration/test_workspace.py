@@ -80,7 +80,7 @@ class LayoutTests(unittest.TestCase):
     def test_desktop_launchers_survive_a_fresh_checkout(self):
         folder = self.repo / "Launchers"
         self.assertEqual({p.name for p in folder.iterdir()},
-                         {f"Open{tool}.exe" for tool in desktop.TOOLS})
+                         {"Setup.exe"} | {f"Open{tool}.exe" for tool in desktop.TOOLS})
         for tool, (_, icon) in desktop.TOOLS.items():
             with self.subTest(tool=tool):
                 self.assertTrue((self.repo / "Tools/Desktop" / icon).is_file())
