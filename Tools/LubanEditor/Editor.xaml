@@ -1,5 +1,5 @@
 <Window x:Class="DDove.LubanEditor.Editor" x:ClassModifier="internal" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="clr-namespace:DDove.LubanEditor"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="clr-namespace:DDove.Desktop;assembly=DDove.Desktop"
  Style="{StaticResource Surface}" Title="Luban Editor" Width="1250" Height="790" MinWidth="770" MinHeight="528"
  WindowStartupLocation="CenterScreen">
  <WindowChrome.WindowChrome>

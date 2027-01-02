@@ -168,58 +168,20 @@ internal partial class Editor : Window
         if (run != null) { e.Handled = true; Safe(run); }
     }
 
-    void Menu(FrameworkElement anchor, params (string Icon, string Text, Action Run)[] entries)
-    {
-        var buttons = new StackPanel();
-        KeyboardNavigation.SetTabNavigation(buttons, KeyboardNavigationMode.Cycle);
-        KeyboardNavigation.SetDirectionalNavigation(buttons, KeyboardNavigationMode.Cycle);
-        var popup = new Popup
-        {
-            PlacementTarget = anchor,
-            Placement = anchor == ThemeButton ? PlacementMode.Top : PlacementMode.Bottom,
-            AllowsTransparency = true,
-            StaysOpen = false,
-            VerticalOffset = anchor == ThemeButton ? -4 : 4,
-            Child = new Border
-            {
-                Child = buttons,
-                CornerRadius = new CornerRadius(12),
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(5),
-                MinWidth = 174
-            }
-        };
-        var frame = (Border)popup.Child;
-        Colorize(frame, Border.BackgroundProperty, "Panel");
-        Colorize(frame, Border.BorderBrushProperty, "Line");
-        foreach (var entry in entries)
-        {
-            var b = new Button { Tag = entry.Icon, Content = entry.Text, Style = (Style)FindResource("Nav") };
-            b.Click += (_, _) => { popup.IsOpen = false; Safe(entry.Run); };
-            buttons.Children.Add(b);
-        }
-        buttons.PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key != Key.Escape) return;
-            e.Handled = true;
-            popup.IsOpen = false;
-            anchor.Focus();
-        };
-        popup.Opened += (_, _) => buttons.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
-        popup.IsOpen = true;
-    }
-    void ThemeMenu(Button sender) => Menu(sender, ("Moon", "深色", () => Switch(Appearance.Dark)),
-        ("Sun", "浅色", () => Switch(Appearance.Light)), ("Monitor", "跟随系统", () => Switch(Appearance.System)));
+    void Menu(FrameworkElement anchor, params (string Icon, string Text, Action Run)[] entries) =>
+        Menus.Open(anchor, false, Safe, entries);
+    void ThemeMenu(Button sender) => Menus.AppearanceMenu(sender, sender == ThemeButton, Safe, mode => Switch(mode));
+    internal void ReloadTheme() => Safe(() => { Theme.Reload(); UpdateTheme(); });
     internal void Switch(Appearance mode, bool save = true)
     {
-        App.Apply(mode, save);
+        Theme.Apply(mode, save);
         UpdateTheme();
     }
     void UpdateTheme()
     {
-        ThemeText.Text = App.Mode switch { Appearance.Dark => "深色", Appearance.Light => "浅色", _ => "跟随系统" };
-        ThemeIcon.Kind = App.Mode switch { Appearance.Dark => "Moon", Appearance.Light => "Sun", _ => "Monitor" };
-        CompactTheme.Tag = ThemeIcon.Kind;
+        ThemeText.Text = Theme.Label;
+        ThemeIcon.Kind = Theme.Icon;
+        CompactTheme.Tag = Theme.Icon;
     }
     void Log(string message, bool error = false, string? detail = null)
     {

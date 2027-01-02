@@ -10,14 +10,8 @@ namespace DDove.LubanEditor;
 
 internal partial class Editor
 {
-    internal static readonly string Home = FindHome();
+    internal static readonly string Home = Workspace.Home;
     static readonly string Last = Path.Combine(Home, ".local", "luban-editor-last.txt");
-    static string FindHome()
-    {
-        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
-            if (File.Exists(Path.Combine(d.FullName, "Tools", "luban.py"))) return d.FullName;
-        throw new DirectoryNotFoundException("请从 DDove 工作区启动");
-    }
     internal static async Task<(int Exit, string Log)> Generate(string game, string target, bool validate, bool full)
     {
         var start = new ProcessStartInfo("py")

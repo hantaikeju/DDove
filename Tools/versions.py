@@ -118,20 +118,44 @@ def execute(selection, action, project=None, sample="basic"):
         subprocess.run(cmd, cwd=ROOT, check=True)
 
 
+def describe(path=SETTINGS):
+    """One source of truth for the CLI and the desktop version selectors."""
+    error = ""
+    try:
+        current = load(path)
+    except (ValueError, OSError) as exc:
+        current = Selection()
+        error = f"无法读取本机配置，暂用默认值。保存后才会覆盖原配置。\n{exc}"
+    profiles = {}
+    for development in ("10", "11"):
+        for release in ("10", "11"):
+            profile = Selection(development, release)
+            profiles[f"{development}/{release}"] = {"notice": profile.notice, "output": str(profile.output)}
+    return {"current": asdict(current), "samples": SAMPLES, "profiles": profiles, "error": error}
+
+
 def main():
     if sys.stdout is not None:
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("editor", "verify", "runtime", "publish", "gui"), nargs="?", default="gui")
+    parser.add_argument("action", choices=("editor", "verify", "runtime", "publish", "gui", "describe", "save"), nargs="?", default="gui")
     parser.add_argument("--project", type=Path)
     parser.add_argument("--sample", choices=SAMPLES, default="basic")
     parser.add_argument("--development", choices=("10", "11"))
     parser.add_argument("--release", choices=("10", "11"))
     args = parser.parse_args()
     if args.action == "gui":
-        from version_window import show
-        show()
+        from desktop import launch
+        launch("Versions")
+        return
+    if args.action == "describe":
+        print(json.dumps(describe(), ensure_ascii=False))
+        return
+    if args.action == "save":
+        if not (args.development and args.release):
+            parser.error("save requires --development and --release")
+        Selection(args.development, args.release).save()
         return
     prefs = load() if not (args.development and args.release) else Selection()
     selection = Selection(args.development or prefs.development, args.release or prefs.release)

@@ -1,12 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Desktop/Desktop.props" />
   <PropertyGroup>
-    <TargetFramework>net11.0-windows</TargetFramework>
     <OutputType>WinExe</OutputType>
-    <UseWPF>true</UseWPF>
-    <BaseOutputPath>bin\studio\</BaseOutputPath>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>DDove.LubanEditor</AssemblyName>
-    <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Desktop/Desktop.csproj" />
+    <Using Include="DDove.Desktop" />
+  </ItemGroup>
 </Project>

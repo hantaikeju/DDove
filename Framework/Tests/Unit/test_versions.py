@@ -27,6 +27,25 @@ class VersionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     versions.load(file)
 
+    def test_desktop_profiles_use_cli_rules_and_do_not_overwrite_invalid_settings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "versions.json"
+            path.write_text("bad")
+            data = versions.describe(path)
+            self.assertTrue(data["error"])
+            self.assertEqual(path.read_text(), "bad")
+            versions.Selection("10", "11").save(path)
+            data = versions.describe(path)
+            self.assertEqual(data["error"], "")
+            self.assertEqual(data["current"]["development"], "10")
+            self.assertEqual(data["current"]["release"], "11")
+            self.assertEqual(data["samples"], versions.SAMPLES)
+            self.assertEqual(len(data["profiles"]), 4)
+            for key, profile in data["profiles"].items():
+                selection = versions.Selection(*key.split("/"))
+                self.assertEqual(profile["output"], str(selection.output))
+                self.assertEqual(profile["notice"], selection.notice)
+
     def test_release_does_not_follow_development(self):
         for dev in ("10", "11"):
             for release in ("10", "11"):

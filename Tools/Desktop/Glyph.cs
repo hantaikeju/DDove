@@ -1,4 +1,8 @@
-namespace DDove.LubanEditor;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace DDove.Desktop;
 
 // A 24-unit stroke grid keeps the same weight at different DPI settings.
 public sealed class Glyph : Control
@@ -42,6 +46,8 @@ public sealed class Glyph : Control
         ["Edit"] = "M4,16 L16,4 Q18,2 20,4 Q22,6 20,8 L8,20 3,21 Z M14,6 L18,10",
         ["Trash"] = "M3,6 H21 M9,6 V3 H15 V6 M6,6 L7,21 H17 L18,6 M10,10 V17 M14,10 V17",
         ["Restore"] = "M4,5 V11 H10 M4,11 A8,8 0 1 1 6,18",
+        ["Play"] = "M7,4 L20,12 7,20 Z",
+        ["Tune"] = "M3,7 H8 M14,7 H21 M3,17 H12 M18,17 H21 M8,7 A3,3 0 1 0 14,7 A3,3 0 1 0 8,7 M12,17 A3,3 0 1 0 18,17 A3,3 0 1 0 12,17",
         ["Switch"] = "M8,9 L12,5 16,9 M8,15 L12,19 16,15"
     }.ToDictionary(pair => pair.Key, pair => Geometry.Parse(pair.Value));
 

@@ -113,7 +113,7 @@ internal static class Checks
         editor.ViewAs(Editor.View.Fields);
         Require(editor.csv![4, 2] == "77" && grid.Items.Count == 7, "Commit before switching");
         editor.Switch(Appearance.Light, false);
-        Require(editor.csv.Dirty && !App.Dark, "Theme change kept edit");
+        Require(editor.csv.Dirty && !Theme.Dark, "Theme change kept edit");
         editor.Switch(Appearance.Dark, false);
         editor.Search.Text = "Marker";
         Require(editor.Tables.Children.OfType<Button>().Count(b => b.Visibility == Visibility.Visible) == 1, "Filter");
