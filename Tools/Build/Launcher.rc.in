@@ -1,5 +1,10 @@
 #include <windows.h>
-1 ICON "../Desktop/DDove.ico"
+1 ICON "../Desktop/${icon}"
+
+STRINGTABLE
+BEGIN
+  1 "${tool}"
+END
 
 1 VERSIONINFO
 FILEVERSION 1,0,0,0
@@ -11,10 +16,10 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "DDove - Godot and .NET versions"
+      VALUE "FileDescription", "DDove - ${description}"
       VALUE "FileVersion", "1.0.0"
-      VALUE "InternalName", "OpenVersions"
-      VALUE "OriginalFilename", "OpenVersions.exe"
+      VALUE "InternalName", "Open${tool}"
+      VALUE "OriginalFilename", "Open${tool}.exe"
       VALUE "ProductName", "DDove"
       VALUE "ProductVersion", "1.0.0"
     END

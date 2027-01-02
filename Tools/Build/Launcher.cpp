@@ -6,12 +6,19 @@
 
 namespace fs = std::filesystem;
 
-static int error(const wchar_t* message) {
-    MessageBoxW(nullptr, message, L"DDove · OpenVersions", MB_OK | MB_ICONERROR);
-    return 1;
-}
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arguments, int) {
+    wchar_t name[128]{};
+    if (!LoadStringW(instance, 1, name, 128)) {
+        MessageBoxW(nullptr, L"启动器缺少工具名称，请重新构建。", L"DDove", MB_OK | MB_ICONERROR);
+        return 1;
+    }
+    const std::wstring tool(name);
+    const std::wstring title = L"DDove · Open" + tool;
+    auto error = [&](const std::wstring& message) {
+        MessageBoxW(nullptr, message.c_str(), title.c_str(), MB_OK | MB_ICONERROR);
+        return 1;
+    };
 
-int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
     constexpr DWORD capacity = 32768;
     static wchar_t filename[capacity], path[capacity], python[capacity];
     const DWORD length = GetModuleFileNameW(nullptr, filename, capacity);
@@ -28,7 +35,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
         return error(L"未找到 py.exe。请安装 Python 3 和 Windows Python 启动器，并将其加入 PATH。");
 
     // Pass the original argument tail directly, without a shell or a second round of quoting.
-    std::wstring command = L"\"" + std::wstring(python) + L"\" -3 \"" + script.wstring() + L"\" --windowed Versions " + arguments;
+    std::wstring command = L"\"" + std::wstring(python) + L"\" -3 \"" + script.wstring() + L"\" --windowed " + tool + L" " + arguments;
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION process{};
@@ -41,6 +48,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
     GetExitCodeProcess(process.hProcess, &code);
     CloseHandle(process.hProcess);
     if (code)
-        return error(L"版本窗口启动失败。请检查 Output\\OpenVersions.log，或从工作区运行 py -3 Tools\\versions.py。");
+        return error(L"启动失败。请检查 Output\\Open" + tool +
+                     L".log，或从工作区运行 py -3 Tools\\desktop.py " + tool + L"。");
     return 0;
 }

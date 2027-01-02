@@ -7,7 +7,11 @@ import sys
 import dotnet11
 
 ROOT = dotnet11.ROOT
-TOOLS = ("LubanEditor", "Versions")
+# Tool folder and assembly suffix -> launcher description and icon in Desktop/.
+TOOLS = {
+    "LubanEditor": ("Luban Editor", "LubanEditor.ico"),
+    "Versions": ("Godot and .NET versions", "DDove.ico"),
+}
 
 
 def launch(name, args=(), *, log=None):

@@ -1,4 +1,5 @@
 """Offline regression tests. Operate exclusively on throwaway repositories."""
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -10,6 +11,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / "Tools"), str(ROOT / "Framework/Adapters/LeanCLR.Godot")]
 import assets
+import desktop
 import godot
 import luban
 import player
@@ -73,6 +75,38 @@ class LayoutTests(unittest.TestCase):
             self.assertTrue((self.repo / "Docs" / folder / "index.md").is_file())
         self.assertTrue((self.game / "Wiki/index.md").is_file())
         self.execute("check")
+
+    def test_desktop_launchers_survive_a_fresh_checkout(self):
+        folder = self.repo / "Launchers"
+        self.assertEqual({p.name for p in folder.iterdir()},
+                         {f"Open{tool}.exe" for tool in desktop.TOOLS})
+        for tool, (_, icon) in desktop.TOOLS.items():
+            with self.subTest(tool=tool):
+                self.assertTrue((self.repo / "Tools/Desktop" / icon).is_file())
+                binary = (folder / f"Open{tool}.exe").read_bytes()
+                pe = int.from_bytes(binary[60:64], "little")
+                self.assertEqual(binary[pe:pe + 6], b"PE\0\0\x64\x86")  # Windows x64
+                self.assertEqual(binary[pe + 92:pe + 94], b"\x02\0")  # GUI subsystem
+
+    @unittest.skipUnless(sys.platform == "win32" and shutil.which("py"), "Windows Python launcher")
+    def test_desktop_launchers_route_arguments(self):
+        # Run the real binaries with a recording backend, without installing SDKs.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "工作区 DDove"
+            (root / "Tools").mkdir(parents=True)
+            (root / "Launchers").mkdir()
+            (root / "Tools/desktop.py").write_text(
+                "import json, sys\nfrom pathlib import Path\n"
+                "Path('args.json').write_text(json.dumps(sys.argv[1:]), encoding='utf-8')\n",
+                encoding="utf-8")
+            for tool in desktop.TOOLS:
+                with self.subTest(tool=tool):
+                    exe = root / "Launchers" / f"Open{tool}.exe"
+                    shutil.copyfile(self.repo / "Launchers" / exe.name, exe)
+                    args = (["--editor", "net10"] if tool == "Versions" else []) + ["Projects/测试 & Game"]
+                    subprocess.run([exe, *args], cwd=tmp, check=True, timeout=15)
+                    actual = json.loads((root / "args.json").read_text(encoding="utf-8"))
+                    self.assertEqual(actual, ["--windowed", tool, *args])
 
     def test_smoke_projects_survive_a_fresh_checkout(self):
         for location, folder, name in [(godot.SAMPLE, "Godot", "GodotSmoke"),

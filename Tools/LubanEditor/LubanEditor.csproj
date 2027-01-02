@@ -3,6 +3,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>DDove.LubanEditor</AssemblyName>
+    <ApplicationIcon>../Desktop/LubanEditor.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Desktop/Desktop.csproj" />
