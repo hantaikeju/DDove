@@ -11,6 +11,7 @@ ROOT = dotnet11.ROOT
 # Launcher name -> WPF project and assembly suffix, description, icon in Desktop/.
 TOOLS = {
     "LubanEditor": ("LubanEditor", "Luban Editor", "LubanEditor.ico"),
+    "BuildCenter": ("BuildCenter", "DDove Build Center", "BuildCenter.ico"),
     "DDoveHub": ("Versions", "DDove Hub", "DDove.ico"),
 }
 

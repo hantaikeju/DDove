@@ -95,6 +95,11 @@ def prepare(spec, patch, table, libraries, sources, resources):
           (spec["godot"]["commit"], GODOT_REV, 1))
     spec["godot"] = dict(repository=spec["godot"]["repository"], version="4.8.stable", commit=GODOT_REV)
     (OUT / "dependencies.json").write_text(json.dumps(spec, indent=2), encoding="utf-8")
+    # Godot 4.8 reports the native CowData layout. Pointer-size defaults are
+    # incorrect on wasm32, including when resolving a C# script by its path.
+    bootstrap = "managed/m1/Bootstrap.cs"
+    init = "NativeFuncs.Initialize(functions, size);"
+    adapt(SDK / bootstrap, OUT / bootstrap, (init, init + "\n                Marshaling.Initialize();", 1))
     backend = "godot_patches/m1/leanclr_backend.cpp"
     extra = []
     if TFM == "net11.0":

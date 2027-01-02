@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Desktop/Desktop.props" />
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>DDove.BuildCenter</AssemblyName>
+    <ApplicationIcon>../Desktop/BuildCenter.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Desktop/Desktop.csproj" />
+    <Using Include="DDove.Desktop" />
+  </ItemGroup>
+</Project>

@@ -27,6 +27,7 @@
 | 查找环境配置 | `Environment/toolchain.json` 保存工具版本与校验值，`Environment/Local/` 保存本机设置。PowerShell 中运行 `.\Environment\Activate.ps1` 可加载 Python、Node.js 和 PATH。见 [环境配置](Docs/framework_wiki/工作目录.md#环境配置) |
 | 检查上游依赖 | `Engine/` 和 `ThirdParty/` |
 | 选择版本、启动 Godot | 双击 `Launchers/DDoveHub.exe`，选好工程后点「构建并打开」。直接启动可运行 `.\Launchers\DDoveHub.exe --editor`。参见 [引擎工具](Docs/framework_wiki/引擎工具.md) |
+| 打包与构建记录 | 双击 `Launchers/BuildCenter.exe`，选择 Windows、网页 WebGL、微信或抖音。网页支持浏览器预览。本地和 Jenkins 共用[打包管线](Docs/framework_wiki/打包中心.md) |
 | 编辑配置表 | 双击 `Launchers/LubanEditor.exe`，选择已有的游戏工程。参见 [Luban 配置](Docs/framework_wiki/Luban配置.md) |
 | 运行工具、查找产物 | `Tools/` 和 `Output/` |
 

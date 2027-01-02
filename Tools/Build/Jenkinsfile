@@ -1,0 +1,60 @@
+// Use a provisioned DDove workspace. Project checkouts and credentials belong to the node.
+pipeline {
+    agent { label 'ddove-windows' }
+    options {
+        disableConcurrentBuilds()
+        timeout(time: 30, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '20', artifactNumToKeepStr: '5'))
+    }
+    parameters {
+        string(name: 'GAME_PROJECT', defaultValue: 'AssetSmoke', trim: true, description: 'AssetSmoke 或 Projects 下的游戏目录名')
+        string(name: 'TARGET', defaultValue: 'Windows', trim: true, description: '单个平台 ID，例如 Windows、WebGL、WeChat 或 Douyin')
+        string(name: 'CHANNEL', defaultValue: 'default', trim: true, description: '该平台下的一个渠道 ID，按项目配置校验')
+        choice(name: 'PACK_MODE', choices: ['incremental', 'full'], description: 'WebGL 和小游戏的独立 PCK 构建方式')
+        string(name: 'PACK_MIB', defaultValue: '', trim: true, description: '独立 PCK 软预算，留空沿用渠道值')
+        string(name: 'CDN_BASE', defaultValue: '', trim: true, description: '留空沿用渠道值。仅允许公开 HTTPS 根地址')
+        booleanParam(name: 'EMBED_PACKS', defaultValue: false, description: '强制内置资源，需留空 CDN_BASE')
+        booleanParam(name: 'CHECK_ONLY', defaultValue: true, description: '仅预检')
+        booleanParam(name: 'ARCHIVE_PACKAGE', defaultValue: false, description: '同时归档本次完整产物')
+    }
+    environment {
+        PYTHONUTF8 = '1'
+        DDOVE_PROJECT = "${params.GAME_PROJECT}"
+        DDOVE_TARGET = "${params.TARGET}"
+        DDOVE_CHANNEL = "${params.CHANNEL}"
+        DDOVE_MODE = "${params.PACK_MODE}"
+        DDOVE_MIB = "${params.PACK_MIB}"
+        DDOVE_CDN = "${params.CDN_BASE}"
+    }
+    stages {
+        stage('Preflight') {
+            steps {
+                withEnv(['CHECK_ONLY=true']) {
+                    bat encoding: 'UTF-8', script: '@py -3 -u Tools/package.py --jenkins'
+                }
+            }
+        }
+        stage('Package') {
+            when { expression { !params.CHECK_ONLY } }
+            steps {
+                withEnv(['CHECK_ONLY=false']) {
+                    bat encoding: 'UTF-8', script: '@py -3 -u Tools/package.py --jenkins'
+                }
+            }
+        }
+        stage('Archive') {
+            when { expression { !params.CHECK_ONLY } }
+            steps {
+                script {
+                    def runId = readFile("Output/BuildCenter/jenkins/${params.GAME_PROJECT}/${params.TARGET}/${params.CHANNEL}.txt").trim()
+                    if (!(runId ==~ /[0-9]{8}-[0-9]{6}-[0-9]{6}/)) {
+                        error('Invalid DDove build id')
+                    }
+                    currentBuild.description = "${params.TARGET} / ${params.CHANNEL} · ${runId}"
+                    def files = params.ARCHIVE_PACKAGE ? '**/*' : 'report.json'
+                    archiveArtifacts artifacts: "Output/BuildCenter/${runId}/${files}", fingerprint: true
+                }
+            }
+        }
+    }
+}

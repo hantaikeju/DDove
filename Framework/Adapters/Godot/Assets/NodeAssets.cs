@@ -45,11 +45,19 @@ public sealed partial class LocalAssets
     }
 
     /// <summary>Latest request wins. Pass null to clear. False means the request became obsolete.</summary>
-    public Task<bool> SetTextureAsync(TextureRect view, string? address) => SetTextureCore(view, address);
+    public Task<bool> SetTextureAsync(TextureRect view, string? address) =>
+        SetTextureCore(view, address, AssetPriority.Normal);
 
-    public Task<bool> SetTextureAsync(Sprite2D view, string? address) => SetTextureCore(view, address);
+    public Task<bool> SetTextureAsync(TextureRect view, string? address, AssetPriority priority) =>
+        SetTextureCore(view, address, priority);
 
-    private Task<bool> SetTextureCore(Node view, string? address)
+    public Task<bool> SetTextureAsync(Sprite2D view, string? address) =>
+        SetTextureCore(view, address, AssetPriority.Normal);
+
+    public Task<bool> SetTextureAsync(Sprite2D view, string? address, AssetPriority priority) =>
+        SetTextureCore(view, address, priority);
+
+    private Task<bool> SetTextureCore(Node view, string? address, AssetPriority priority)
     {
         if (_disposed || !Live(view)) return Task.FromResult(false);
         _textures.TryGetValue(view, out var binding);
@@ -64,7 +72,7 @@ public sealed partial class LocalAssets
             _textures.Add(view, binding);
             view.TreeExiting += binding.Clear;
         }
-        return binding.Apply(address);
+        return binding.Apply(address, priority);
     }
 
     private sealed class TextureBinding(LocalAssets assets, Node view)
@@ -82,13 +90,13 @@ public sealed partial class LocalAssets
             }
         }
 
-        public async Task<bool> Apply(string address)
+        public async Task<bool> Apply(string address, AssetPriority priority)
         {
             long request = ++_request;
             AssetLease<Texture2D>? next = null;
             try
             {
-                next = await assets.LoadAsync<Texture2D>(address);
+                next = await assets.LoadAsync<Texture2D>(address, priority);
                 if (request != _request || !Live(view)) return false;
                 // Sprite2D can emit TextureChanged synchronously and exit the tree in a listener.
                 var previous = _current;
@@ -126,7 +134,10 @@ public sealed partial class LocalAssets
     }
 
     /// <summary>Returns the attached instance, or null if the parent left during loading.</summary>
-    public async Task<Node?> InstantiateAsync(Node parent, string address)
+    public Task<Node?> InstantiateAsync(Node parent, string address) =>
+        InstantiateAsync(parent, address, AssetPriority.Normal);
+
+    public async Task<Node?> InstantiateAsync(Node parent, string address, AssetPriority priority)
     {
         if (_disposed || !Live(parent)) return null;
         bool exited = false;
@@ -134,7 +145,7 @@ public sealed partial class LocalAssets
         parent.TreeExiting += OnExit;
         try
         {
-            using var scene = await LoadAsync<PackedScene>(address);
+            using var scene = await LoadAsync<PackedScene>(address, priority);
             if (exited || !Live(parent)) return null;
             var instance = scene.Value.Instantiate();
             parent.AddChild(instance);

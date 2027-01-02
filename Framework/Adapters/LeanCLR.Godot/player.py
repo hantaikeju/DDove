@@ -30,13 +30,14 @@ def sample_name(sample):
     return project.stem
 
 
-def stage(out, spec, bcl, sample, game):
+def stage(out, spec, bcl, sample, game, *, web=False):
     name = sample_name(sample)
     build = out / "build/m1"
     inputs = json.loads((build / "managed-inputs.json").read_text(encoding="utf-8"))
     if inputs["sample"] != str(sample) or any(sha(Path(p)) != h for p, h in inputs["sources"].items()):
         raise ValueError("Sample changed during the build")
     project = (sample / "project.godot").read_text(encoding="utf-8")
+    project = project.replace("config_version=5", 'config_version=5\ncustom_features="leanclr"', 1)
     project = project.replace(f'assembly_name="{name}"', 'assembly_name="Gameplay"')
     project += '\n[physics]\n3d/physics_engine="Dummy"\n'
     (game / "project.godot").write_text(project, encoding="utf-8")
@@ -60,9 +61,16 @@ def stage(out, spec, bcl, sample, game):
         config = Path("Assets/Config/Tables.tres")
         (game / config.parent).mkdir(parents=True)
         shutil.copyfile(sample / config, game / config)
+    return stage_runtime(out, spec, bcl, game, inspector, roots, web=web,
+                         assets=name in ("AssetSmoke", "LubanSmoke"), luban=name == "LubanSmoke")
+
+
+def stage_runtime(out, spec, bcl, game, inspector, roots, *, web, assets, luban):
+    build = out / "build/m1"
     closure = json.loads(subprocess.check_output(["dotnet", inspector, bcl, *roots]))
     core, = [item for item in closure if item["name"] == "System.Private.CoreLib"]
-    if core["sha256"] != spec["corelib"]["native_sha256"] or bcl.name != spec["corelib"]["version"]:
+    fingerprint = spec["corelib"]["wasm_sha256" if web else "native_sha256"]
+    if not fingerprint or core["sha256"] != fingerprint or bcl.name != spec["corelib"]["version"]:
         raise ValueError("Publication CoreLib mismatch")
     payload = game / ".leanclr"
     payload.mkdir()
@@ -76,9 +84,9 @@ def stage(out, spec, bcl, sample, game):
         include(item["path"], item["name"] + ".dll.bytes")
         if files[-1]["sha256"] != item["sha256"]:
             raise ValueError("Assembly changed during staging")
-    if name == "LubanSmoke":
+    if luban:
         include(ROOT / "ThirdParty/Luban.Runtime/LICENSE", "Luban-LICENSE.txt")
-    if name in ("AssetSmoke", "LubanSmoke"):
+    if assets:
         include(ROOT / "ThirdParty/GameFrameX.AssetSystem/LICENSE.md", "GameFrameX.AssetSystem-LICENSE.md")
     dotnet = bcl.parents[2]
     for path, name in [(LEAN / "LICENSE", "LeanCLR-LICENSE.txt"), (SDK / "LICENSE", "SDK-LICENSE.txt"),
@@ -87,10 +95,18 @@ def stage(out, spec, bcl, sample, game):
                        (dotnet / "LICENSE.txt", "DotNET-LICENSE.txt"),
                        (dotnet / "ThirdPartyNotices.txt", "DotNET-ThirdPartyNotices.txt")]:
         include(path, name)
-    return dict(phase="M1-windows-demo", runtime_ready=True, target="native",
+    return dict(phase="M3-html5-demo" if web else "M1-windows-demo", runtime_ready=True,
+                target="wasm" if web else "native",
                 godot_commit=spec["godot"]["commit"], leanclr_commit=spec["leanclr"]["commit"],
-                pointer_bits=64, real_bits=32, calli_sha256=sha(build / "calli/calli_bridges.json"),
+                pointer_bits=32 if web else 64, real_bits=32, calli_sha256=sha(build / "calli/calli_bridges.json"),
                 adapter=spec["leanclr"].get("adapter", "upstream"), files=files)
+
+
+def pack(editor, game, destination, manifest):
+    (game / ".leanclr/manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    files = sorted(p.relative_to(game).as_posix() for p in game.rglob("*") if p.is_file())
+    subprocess.run([editor, "--headless", "--script", HERE / "pack.gd", "--",
+                    game, destination, *files], check=True, timeout=60, cwd=destination.parent)
 
 
 def verify_player(code, output, reject, assets=False, luban=False):
@@ -133,11 +149,7 @@ def smoke(out, spec, editor, bcl, sample):
             shutil.copyfile(template, target / f"{name}.exe")
             console = target / f"{name}.console.exe"
             shutil.copyfile(template.with_suffix(".console.exe"), console)
-            data = dict(manifest, **change)
-            (game / ".leanclr/manifest.json").write_text(json.dumps(data), encoding="utf-8")
-            files = sorted(p.relative_to(game).as_posix() for p in game.rglob("*") if p.is_file())
-            subprocess.run([editor, "--headless", "--script", HERE / "pack.gd", "--",
-                            game, target / f"{name}.pck", *files], check=True, timeout=60, cwd=out)
+            pack(editor, game, target / f"{name}.pck", dict(manifest, **change))
             result = subprocess.run([console, "--headless", "--quit-after", "180"], cwd=target,
                                     env=dict(os.environ, DDOVE_TRACE_CALLBACKS="1"),
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

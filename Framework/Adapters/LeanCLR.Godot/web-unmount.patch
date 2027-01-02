@@ -1,0 +1,124 @@
+--- a/core/io/file_access_pack.h
++++ b/core/io/file_access_pack.h
+@@ -110,6 +110,9 @@
+ 	HashMap<PathMD5, PackedFile, PathMD5> files;
+ 	HashMap<PathMD5, Vector<PackedFile>, PathMD5> delta_patches;
+ 
++	// DDove Web only: independent, immutable data packs, never overlays.
++	HashMap<String, Vector<String>> ddove_entries;
++
+ 	Vector<PackSource *> sources;
+ 
+ 	PackedDir *root = nullptr;
+@@ -133,6 +136,7 @@
+ 	void add_pack_source(PackSource *p_source);
+ 	void add_path(const String &p_pkg_path, const String &p_path, uint64_t p_ofs, uint64_t p_size, const uint8_t *p_md5, PackSource *p_src, bool p_replace_files, bool p_encrypted = false, bool p_bundle = false, bool p_delta = false, const String &p_salt = String()); // for PackSource
+ 	void remove_path(const String &p_path);
++	bool ddove_unmount(const String &p_pack);
+ 	uint8_t *get_file_hash(const String &p_path);
+ 	Vector<PackedFile> get_delta_patches(const String &p_path) const;
+ 	bool has_delta_patches(const String &p_path) const;
+--- a/core/io/file_access_pack.cpp
++++ b/core/io/file_access_pack.cpp
+@@ -36,6 +36,34 @@
+ #include "core/os/os.h"
+ #include "core/version.h"
+ 
++#include <emscripten/emscripten.h>
++
++extern "C" EMSCRIPTEN_KEEPALIVE int ddove_unmount_pack(const char *p_path) {
++	PackedData *data = PackedData::get_singleton();
++	return data && data->ddove_unmount(String::utf8(p_path));
++}
++
++bool PackedData::ddove_unmount(const String &p_pack) {
++	const Vector<String> *entries = ddove_entries.getptr(p_pack);
++	if (!entries) {
++		return false;
++	}
++	// Validate the entire set before modifying the index. Never remove a replacement.
++	for (const String &path : *entries) {
++		const PackedFile *file = files.getptr(_get_simplified_path(path));
++		if (!file || file->pack != p_pack || has_delta_patches(path)) {
++			return false;
++		}
++	}
++	for (const String &path : *entries) {
++		remove_path(path);
++		delta_patches.erase(_get_simplified_path(path));
++	}
++	// Keep empty directories: existing DirAccessPack objects can still point at them.
++	ddove_entries.erase(p_pack);
++	return true;
++}
++
+ Error PackedData::add_pack(const String &p_path, bool p_replace_files, uint64_t p_offset, const Vector<uint8_t> &p_decryption_key) {
+ 	for (int i = 0; i < sources.size(); i++) {
+ 		if (sources[i]->try_open_pack(p_path, p_replace_files, p_offset, p_decryption_key)) {
+@@ -70,6 +98,9 @@
+ 	} else if (!exists || p_replace_files) {
+ 		files[pmd5] = pf;
+ 		delta_patches[pmd5].clear();
++		if (!exists && !p_replace_files && !p_bundle && p_pkg_path.begins_with("/tmp/ddove-") && p_pkg_path.ends_with(".pck")) {
++			ddove_entries[p_pkg_path].push_back(simplified_path);
++		}
+ 	}
+ 
+ 	if (!exists) {
+@@ -182,6 +213,7 @@
+ }
+ 
+ void PackedData::clear() {
++	ddove_entries.clear();
+ 	files.clear();
+ 	delta_patches.clear();
+ 	_free_packed_dirs(root);
+--- a/platform/web/js/libs/library_godot_os.js
++++ b/platform/web/js/libs/library_godot_os.js
+@@ -125,6 +125,8 @@
+ 	$GodotFS__postset: [
+ 		'Module["initFS"] = GodotFS.init;',
+ 		'Module["copyToFS"] = GodotFS.copy_to_fs;',
++		'Module["ddoveUnmount"] = GodotFS.ddove_unmount;',
++		'Module["ddovePackBytes"] = GodotFS.ddove_pack_bytes;',
+ 	].join(''),
+ 	$GodotFS: {
+ 		// ERRNO_CODES works every odd version of emscripten, but this will break too eventually.
+@@ -132,6 +134,37 @@
+ 		_idbfs: false,
+ 		_syncing: false,
+ 		_mount_points: [],
++
++		ddove_pack_bytes: function () {
++			let total = 0;
++			for (const name of FS.readdir('/tmp')) {
++				if (/^ddove-[a-f0-9]{64}\.pck$/.test(name)) {
++					total += FS.stat('/tmp/' + name).size;
++				}
++			}
++			return total;
++		},
++
++		ddove_unmount: function (path) {
++			if (!/^\/tmp\/ddove-[a-f0-9]{64}\.pck$/.test(path)) {
++				return false;
++			}
++			// Single-threaded template: check open handles and detach without yielding.
++			const node = FS.lookupPath(path).node;
++			if (FS.streams.some((s) => s && s.node === node)) {
++				return false;
++			}
++			const ptr = GodotRuntime.allocString(path);
++			try {
++				if (!Module['_ddove_unmount_pack'](ptr)) {
++					return false;
++				}
++				FS.unlink(path);
++				return true;
++			} finally {
++				GodotRuntime.free(ptr);
++			}
++		},
+ 
+ 		is_persistent: function () {
+ 			return GodotFS._idbfs ? 1 : 0;

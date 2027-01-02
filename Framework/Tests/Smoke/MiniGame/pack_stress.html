@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<canvas id="canvas"></canvas><img hidden src="/hold">
+<script>
+const module = {};
+const result = { rounds: [], mounts: 0, peak: 0, cached: [], textureBytes: [], ok: false };
+let sent = false;
+function finish(error) {
+    if (sent) return;
+    sent = true;
+    if (error) { result.error = String(error); result.ok = false; }
+    fetch('/result', { method: 'POST', body: JSON.stringify(result) });
+}
+onerror = message => finish(message);
+onunhandledrejection = event => finish(event.reason);
+</script>
+<script src="/packs.js"></script>
+<script src="/index.js"></script>
+<script>
+(async () => {
+    const routes = __ROUTES__;
+    const count = Object.keys(routes).length;
+    let runtime;
+    function log(...args) {
+        const line = args.join(' ');
+        if (/ERROR:|FATAL|FAILED/.test(line)) finish(line);
+        if (line.includes('DDOVE_PACK_MOUNTED')) {
+            result.mounts++;
+            result.peak = Math.max(result.peak, runtime.ddovePackBytes());
+        }
+        if (line.includes('DDOVE_PACK_ROUND')) result.rounds.push(runtime.ddovePackBytes());
+        const measure = line.match(/DDOVE_TEXTURES (\d+) (\d+)/);
+        if (measure) {
+            result.cached.push(Number(measure[1]));
+            result.textureBytes.push(Number(measure[2]));
+        }
+        if (line.includes('DDOVE_PACK_STRESS_OK ' + count)) {
+            result.remaining = runtime.ddovePackBytes();
+            result.ok = true;
+        }
+    }
+    const engine = new Engine({ executable: 'index', canvas: document.querySelector('canvas'),
+        onPrint: log, onPrintError: log, onExit: code => finish(code ? 'exit ' + code : null) });
+    await engine.init('index');
+    runtime = engine.rtenv;
+    const api = {
+        getFileSystemManager: () => ({}),
+        request({ url, success, fail }) {
+            fetch(url).then(async response => success({
+                statusCode: response.status, data: await response.arrayBuffer()
+            })).catch(fail);
+        }
+    };
+    window.DDovePacks = module.exports.createPacks(api, runtime, routes, location.origin, log, __BUDGET__);
+    engine.copyToFS('/tmp/ddove-packs.enabled', new Uint8Array([1]).buffer);
+    engine.copyToFS('/tmp/ddove-stress', new TextEncoder().encode(String(count)).buffer);
+    engine.copyToFS('index.pck', await (await fetch('/index.pck')).arrayBuffer());
+    await engine.start({ args: ['--main-pack', 'index.pck', '--audio-driver', 'Dummy'] });
+})().catch(finish);
+</script>

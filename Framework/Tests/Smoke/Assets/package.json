@@ -1,0 +1,6 @@
+{
+  "scripts": {"Main.cs": "Main"},
+  "code": ["UITweenChecks.cs"],
+  "resources": ["Main.tscn", "Marker.tscn", "Icon.tres", "Badge.tres"],
+  "packs": [["res://Icon.tres"], ["res://Badge.tres"]]
+}

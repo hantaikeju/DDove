@@ -1,0 +1,6 @@
+{
+  "Windows": { "name": "Windows x64", "adapter": "windows" },
+  "WebGL": { "name": "网页 · WebGL 2", "adapter": "browser" },
+  "WeChat": { "name": "微信小游戏", "adapter": "minigame", "host": "wechat" },
+  "Douyin": { "name": "抖音小游戏", "adapter": "minigame", "host": "douyin" }
+}

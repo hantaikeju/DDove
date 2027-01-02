@@ -6,13 +6,14 @@ using Godot;
 
 namespace DDove.Assets;
 
-// OfflinePlayMode supplies the package and providers. Godot owns import remaps,
+// GameFrameX supplies the package and providers. Godot owns import remaps,
 // nested dependencies and mounted packs. No copy of the source files is needed.
 internal sealed class ProjectFileSystem : DefaultEditorFileSystem
 {
+    private AssetScheduler _scheduler = null!;
     private PackageManifest _manifest = null!;
 
-    internal static FileSystemParameters Configure(string name, IReadOnlyDictionary<string, string> entries)
+    internal static FileSystemParameters Configure(string name, IReadOnlyDictionary<string, string> entries, AssetScheduler scheduler)
     {
         var manifest = new PackageManifest
         {
@@ -29,6 +30,7 @@ internal sealed class ProjectFileSystem : DefaultEditorFileSystem
                 throw new ArgumentException($"Invalid res:// path for {address}: {path}");
 
             // One logical bundle per path. FileHash is only the local bundle identity.
+            scheduler.Register(address, path);
             int id = manifest.BundleList.Count;
             var bundle = new PackageBundle
             {
@@ -46,12 +48,14 @@ internal sealed class ProjectFileSystem : DefaultEditorFileSystem
         }
         var parameters = new FileSystemParameters(typeof(ProjectFileSystem).AssemblyQualifiedName, "res://");
         parameters.AddParameter(nameof(PackageManifest), manifest);
+        parameters.AddParameter(nameof(AssetScheduler), scheduler);
         return parameters;
     }
 
     public override void SetParameter(string name, object value)
     {
         if (name == nameof(PackageManifest)) _manifest = (PackageManifest)value;
+        else if (name == nameof(AssetScheduler)) _scheduler = (AssetScheduler)value;
         else base.SetParameter(name, value);
     }
 
@@ -64,7 +68,7 @@ internal sealed class ProjectFileSystem : DefaultEditorFileSystem
 
     public override FSLoadBundleOperation LoadBundleFile(PackageBundle bundle)
     {
-        var op = new ThreadedBundle(bundle.BundleGUID);
+        var op = new LocalBundle(bundle.BundleGUID, _scheduler);
         OperationSystem.StartOperation(PackageName, op);
         return op;
     }
@@ -80,17 +84,41 @@ internal sealed class ProjectFileSystem : DefaultEditorFileSystem
         public override void InternalOnUpdate() { }
     }
 
-    private sealed class ThreadedBundle(string path) : FSLoadBundleOperation
+    private sealed class LocalBundle(string path, AssetScheduler scheduler) : FSLoadBundleOperation, AssetScheduler.IRead
     {
         // Retain the resource so the upstream BundleFile resolves a cache hit.
         private Resource? _resource;
         private bool _pending;
 
-        public override void InternalOnStart()
+        public string Path => path;
+        public override void InternalOnStart() => scheduler.Enqueue(this);
+
+        public bool StartRead()
         {
-            if (!ResourceLoader.Exists(path))
+            try
             {
-                Fail("Resource not found");
+                if (!scheduler.Packs.Prepare(path)) return false;
+                if (!ResourceLoader.Exists(path))
+                {
+                    Fail("Resource not found");
+                    return true;
+                }
+                Read();
+            }
+            catch (Exception error) { Fail(error.Message); }
+            return true;
+        }
+
+        private void Read()
+        {
+            // Single-threaded Web has no worker pool. LeanCLR callbacks also
+            // have to stay on their owner thread when an import is resolved.
+            if (OS.HasFeature("web") || OS.HasFeature("leanclr"))
+            {
+                bool cached = ResourceLoader.HasCached(path);
+                _resource = ResourceLoader.Load(path);
+                if (!cached && _resource is Texture2D texture) scheduler.Own(path, texture);
+                Complete("Synchronous load failed");
                 return;
             }
             var error = ResourceLoader.LoadThreadedRequest(path);
@@ -100,14 +128,20 @@ internal sealed class ProjectFileSystem : DefaultEditorFileSystem
 
         public override void InternalOnUpdate()
         {
+            if (!_pending) return;
             var state = ResourceLoader.LoadThreadedGetStatus(path);
             if (state == ResourceLoader.ThreadLoadStatus.InProgress) return;
             _pending = false;
             if (state != ResourceLoader.ThreadLoadStatus.InvalidResource)
                 _resource = ResourceLoader.LoadThreadedGet(path);
+            Complete(state.ToString());
+        }
+
+        private void Complete(string failure)
+        {
             if (_resource == null)
             {
-                Fail(state.ToString());
+                Fail(failure);
                 return;
             }
             Result = new BundleFile(path);

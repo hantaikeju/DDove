@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>__TITLE__</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; overflow: hidden; background: #121719; color: #eef4f3; font: 15px system-ui, sans-serif }
+  canvas { display: block; width: 100vw; height: 100dvh; outline: none; touch-action: none }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center;
+             gap: 15px; background: #121719; text-align: center; padding: 24px }
+  #loading[hidden], progress[hidden], button[hidden] { display: none }
+  strong { font-size: 26px; letter-spacing: .06em; font-weight: 550 }
+  progress { width: min(65vw, 260px); height: 6px; accent-color: #90ded3 }
+  #status { color: #b7ccca; font-size: 14px; overflow-wrap: anywhere }
+  button { background: #90ded3; color: #121719; padding: 9px 22px; border: 0; border-radius: 9px; cursor: pointer }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="__TITLE__"></canvas>
+<div id="loading" role="status">
+  <strong>__TITLE__</strong>
+  <progress aria-label="加载进度"></progress>
+  <span id="status">正在加载游戏…</span>
+  <button hidden onclick="location.reload()">重新加载</button>
+</div>
+<script>
+const overlay = document.querySelector('#loading');
+const label = document.querySelector('#status');
+const bar = document.querySelector('progress');
+let finished = false;
+function stop(message) {
+    finished = true;
+    overlay.hidden = false;
+    bar.hidden = true;
+    label.textContent = String(message);
+    document.querySelector('button').hidden = false;
+}
+window.addEventListener('error', event => {
+    if (event.target instanceof HTMLScriptElement) stop('启动脚本加载失败');
+    else if (event.message) stop(event.message);
+}, true);
+window.addEventListener('unhandledrejection', event => stop(event.reason));
+if (location.protocol === 'file:') stop('请在打包中心点击「浏览器预览」，或使用 HTTP 服务打开网页。');
+</script>
+<script src="index.js"></script>
+<script type="module">
+import { createPacks } from './packs.js';
+
+const transport = {
+    getFileSystemManager: () => ({}),
+    request({ url, success, fail }) {
+        const task = new AbortController();
+        fetch(url, { signal: task.signal, cache: 'no-cache' })
+            .then(async response => success({statusCode: response.status, data: await response.arrayBuffer()}))
+            .catch(fail);
+        return task;
+    }
+};
+
+async function boot() {
+    if (finished) return;
+    if (!window.WebAssembly || !document.createElement('canvas').getContext('webgl2'))
+        throw new Error('当前浏览器需要启用 WebGL 2 和 WebAssembly');
+    const response = await fetch('./web.json', {cache: 'no-cache'});
+    if (!response.ok) throw new Error('启动配置加载失败 HTTP ' + response.status);
+    const config = await response.json();
+    const canvas = document.querySelector('#canvas');
+    const engine = new Engine({
+        executable: 'index', canvas, canvasResizePolicy: 2, fileSizes: config.sizes,
+        onProgress(current, total) {
+            if (!finished && total > 0) {
+                bar.value = current / total;
+                label.textContent = current >= total ? '正在启动…' : '正在加载 ' + Math.floor(100 * bar.value) + '%';
+            }
+        },
+        onPrint: (...args) => console.log(...args),
+        onPrintError: (...args) => {
+            console.error(...args);
+            if (/ERROR:|FATAL/.test(args.join(' '))) stop(args.join(' '));
+        },
+        onExit: code => { if (!finished) stop(code ? '游戏退出，错误码 ' + code : '游戏已结束'); }
+    });
+    await Promise.all([engine.init('index'), engine.preloadFile('index.pck', 'index.pck')]);
+    if (Object.keys(config.routes).length) {
+        window.DDovePacks = createPacks(transport, engine.rtenv, config.routes, config.base, console.log, config.budget);
+        engine.copyToFS('/tmp/ddove-packs.enabled', new Uint8Array([1]).buffer);
+    }
+    await engine.start({args: ['--main-pack', 'index.pck']});
+    if (!finished) {
+        overlay.hidden = true;
+        canvas.focus();
+    }
+}
+boot().catch(stop);
+</script>
+</body>
+</html>
