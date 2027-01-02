@@ -1,15 +1,15 @@
 # GodotLeanCLR · DDove 框架工作区
 
-**[从 Game 模板创建项目](Docs/framework_wiki/创建游戏.md)**。Fork 或克隆独立的 Game 仓库到 `Projects/Game/`，然后直接在里面开发。只检出 DDove 时不包含游戏。`Framework/Core/` 只放与具体玩法和引擎无关的基础机制。
+**[从 DDoveGame 模板创建项目](Docs/framework_wiki/创建游戏.md)**。用 [DDoveGame](https://github.com/hantaikeju/DDoveGame) 创建自己的仓库，克隆到 `Projects/DDoveGame/` 或 `Projects/<游戏名>/` 后直接开发。只检出 DDove 时不包含游戏。`Framework/Core/` 只放与具体玩法和引擎无关的基础机制。
 
 以“使用药水后刷新血条”为例，以下是职责示意，当前还没有可运行的实现。
 
 | 谁负责 | 代码位置 | 这个例子里做什么 |
 | --- | --- | --- |
 | 框架 Core | `Framework/Core/` | 提供通用的事件订阅、分发和退订机制。无需知道什么是药水或生命值 |
-| 游戏配置 | `Projects/Game/Config/` | 定义每瓶药水的回血量 |
-| 游戏规则 | `Projects/Game/Logic/` | 判断能否使用药水，扣除道具，计算新生命值 |
-| 游戏表现 | `Projects/Game/Client/` | 接收点击、提交使用意图，读取结果并刷新血条 |
+| 游戏配置 | `Projects/DDoveGame/Config/` | 定义每瓶药水的回血量 |
+| 游戏规则 | `Projects/DDoveGame/Logic/` | 判断能否使用药水，扣除道具，计算新生命值 |
+| 游戏表现 | `Projects/DDoveGame/Client/` | 接收点击、提交使用意图，读取结果并刷新血条 |
 
 把回血量从 20 改为 30，只改游戏的 `Config/`。调整满血时能否喝药，改 `Logic/`。需要让所有订阅都能统一释放时，再考虑改 Core。网络和 Godot 接入各有独立模块，见 [框架边界](Docs/framework_wiki/架构/分仓与依赖.md)。
 
@@ -46,7 +46,7 @@
 
 ## 开发入口
 
-游戏开发从 `Projects/Game/README.md` 进入。引擎源码和本机开发环境按 [引擎工具与验证](Docs/framework_wiki/引擎工具.md) 准备。Godot 4.8 官方 .NET 编辑器和 LeanCLR Windows x64 测试包已运行同一个 C# 场景。准备好依赖后，运行 `py -3 Framework/Adapters/LeanCLR.Godot/build.py` 构建并验证最小测试包。
+游戏开发从 `Projects/DDoveGame/README.md` 进入。引擎源码和本机开发环境按 [引擎工具与验证](Docs/framework_wiki/引擎工具.md) 准备。Godot 4.8 官方 .NET 编辑器和 LeanCLR Windows x64 测试包已运行同一个 C# 场景。准备好依赖后，运行 `py -3 Framework/Adapters/LeanCLR.Godot/build.py` 构建并验证最小测试包。
 
 ## 常用命令
 
@@ -55,9 +55,9 @@
 ```powershell
 py -3 Tools/workspace.py prepare
 py -3 Tools/wiki.py check
-py -3 Tools/workspace.py check Projects/Game
+py -3 Tools/workspace.py check Projects/DDoveGame
 git status -sb
-git -C Projects/Game status -sb
+git -C Projects/DDoveGame status -sb
 ```
 
 游戏锁定的框架版本由它自己的 `DDove.lock` 记录。先验证升级，再按 [跨仓维护步骤](Docs/framework_wiki/工作目录.md) 更新锁。不要在外层强制添加游戏文件。

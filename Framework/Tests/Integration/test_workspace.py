@@ -26,7 +26,7 @@ class LayoutTests(unittest.TestCase):
         cls.base = Path(tmp.name)
         source = ROOT
         cls.repo = cls.base / "GodotLeanCLR"
-        cls.game = cls.repo / "Projects/Game"
+        cls.game = cls.repo / "Projects/DDoveGame"
         cls.tool = cls.repo / "Tools/workspace.py"
         # Use tracked files only, excluding machine paths and any installed SDKs.
         names = subprocess.check_output(
@@ -43,7 +43,7 @@ class LayoutTests(unittest.TestCase):
         subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
                         "commit", "-qm", "fixture"], cwd=cls.repo, check=True)
         cls.head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=cls.repo).strip()
-        # Model a separate upstream without requiring a Game checkout in the framework.
+        # Model a separate upstream without requiring a DDoveGame checkout in the framework.
         upstream = cls.base / "upstream"
         for folder in ("Client", "Server", "Shared", "Logic", "LocalServer", "Protocol",
                        "Config", "Tools", "Build", "Tests", "Wiki"):
@@ -80,7 +80,7 @@ class LayoutTests(unittest.TestCase):
     def test_desktop_launchers_survive_a_fresh_checkout(self):
         folder = self.repo / "Launchers"
         self.assertEqual({p.name for p in folder.iterdir()},
-                         {"Setup.exe", "DDoveHub.exe", "LubanEditor.exe"})
+                         {"Setup.exe", "DDoveHub.exe", "LubanEditor.exe", "BuildCenter.exe"})
         for tool, (_, _, icon) in desktop.TOOLS.items():
             with self.subTest(tool=tool):
                 self.assertTrue((self.repo / "Tools/Desktop" / icon).is_file())
@@ -107,7 +107,7 @@ class LayoutTests(unittest.TestCase):
                 with self.subTest(tool=tool):
                     exe = root / "Launchers" / f"{tool}.exe"
                     shutil.copyfile(self.repo / "Launchers" / exe.name, exe)
-                    args = (["--editor", "net10"] if tool == "DDoveHub" else []) + ["Projects/测试 & Game"]
+                    args = (["--editor", "net10"] if tool == "DDoveHub" else []) + ["Projects/测试 & DDoveGame"]
                     def run(env):
                         subprocess.run([exe, *args], cwd=tmp, env=env, check=True, timeout=15)
                         result = root / "args.json"
@@ -189,7 +189,7 @@ class LayoutTests(unittest.TestCase):
     def test_nested_game_is_owned_only_by_its_repo(self):
         self.assertEqual(subprocess.check_output(
             ["git", "ls-files", "Projects"], cwd=self.repo), b"")
-        subprocess.run(["git", "check-ignore", "-q", "Projects/Game/AGENTS.md"],
+        subprocess.run(["git", "check-ignore", "-q", "Projects/DDoveGame/AGENTS.md"],
                        cwd=self.repo, check=True)
         self.assertEqual(Path(subprocess.check_output(
             ["git", "rev-parse", "--show-toplevel"], cwd=self.game,

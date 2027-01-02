@@ -79,9 +79,9 @@ py -3 Tools/check_luban.py
 将下列路径替换为实际游戏目录。省略目录会操作框架样例。客户端要求已有 `Client/project.godot`。
 
 ```powershell
-py -3 Tools/luban.py Projects/Game
-py -3 Tools/luban.py Projects/Game --check
-py -3 Tools/luban.py Projects/Game --target server
+py -3 Tools/luban.py Projects/DDoveGame
+py -3 Tools/luban.py Projects/DDoveGame --check
+py -3 Tools/luban.py Projects/DDoveGame --target server
 ```
 
 客户端提交源表、`Client/Generated/Luban/` 和 `Client/Assets/Config/Tables.tres`。工具先在临时目录生成，Luban 拒绝重复主键时保留原有文件。`--check` 比对生成结果，有差异时失败且不改目标文件。过期的自动生成 C# 会被清理。请把手写扩展放在生成目录之外。回退时同时恢复源表、生成代码和数据。
