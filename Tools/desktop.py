@@ -40,10 +40,10 @@ if __name__ == "__main__":
             with path.open("w", encoding="utf-8", buffering=1) as log, redirect_stdout(log), redirect_stderr(log):
                 try:
                     launch(options.tool, options.args, log=log)
-                except (OSError, subprocess.CalledProcessError, SystemExit) as exc:
+                except (ValueError, OSError, subprocess.CalledProcessError, SystemExit) as exc:
                     print(exc)
                     raise
         else:
             launch(options.tool, options.args)
-    except (OSError, subprocess.CalledProcessError) as exc:
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         sys.exit(str(exc))

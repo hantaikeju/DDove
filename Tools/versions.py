@@ -2,6 +2,7 @@
 import argparse
 from dataclasses import asdict, dataclass
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -12,13 +13,13 @@ import dotnet11
 import godot
 import leanclr
 import workspace_env
+import tool_paths
 
 ROOT = godot.ROOT
 SETTINGS = workspace_env.LOCAL / "versions.json"
 DEFAULT_NET = workspace_env.toolchain()["defaultNet"]
 BUILDER = ROOT / "Framework/Adapters/LeanCLR.Godot/build.py"
 SAMPLES = {"basic": "基础场景", "assets": "资源与 UI", "luban": "Luban 读表", "all": "全部三个样例"}
-PYTHON = Path(sys.executable).with_name("python.exe") if sys.platform == "win32" else Path(sys.executable)
 
 
 @dataclass(frozen=True)
@@ -63,15 +64,15 @@ def load(path=None):
     return Selection(**data)
 
 
-def commands(selection, action, sample):
+def commands(selection, action, sample, python=sys.executable):
     if action == "runtime":
         if selection.release == "11":
-            return [[PYTHON, ROOT / "Tools/check_net11.py", "--lean"]]
-        return [[PYTHON, ROOT / "Tools/leanclr.py"]]
+            return [[python, ROOT / "Tools/check_net11.py", "--lean"]]
+        return [[python, ROOT / "Tools/leanclr.py"]]
     if action != "publish" or sample not in SAMPLES:
         raise ValueError("未知构建任务")
     modes = ("basic", "assets", "luban") if sample == "all" else (sample,)
-    return [[PYTHON, BUILDER, "--net", selection.release, *([] if m == "basic" else ["--" + m])]
+    return [[python, BUILDER, "--net", selection.release, *([] if m == "basic" else ["--" + m])]
             for m in modes]
 
 
@@ -118,8 +119,9 @@ def execute(selection, action, project=None, sample="basic"):
                 check_net11.probe_clients(Path(tmp), env, None, None, None, False, runtime)
             print("DDOVE_DEVELOPMENT_OK")
         return
-    for cmd in commands(selection, action, sample):
-        subprocess.run(cmd, cwd=ROOT, check=True)
+    env = dict(os.environ, **tool_paths.environment(os.environ))
+    for cmd in commands(selection, action, sample, env["DDOVE_PYTHON"]):
+        subprocess.run(cmd, cwd=ROOT, env=env, check=True)
 
 
 def describe(path=None):

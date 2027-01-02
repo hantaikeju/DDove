@@ -9,7 +9,7 @@ tags: [Luban, 配置, Godot, LeanCLR]
 
 ## 用编辑器维护配置
 
-在 Windows x64 双击框架目录下的 `Launchers/OpenLubanEditor.exe`。启动器依赖完整工作区和 `py -3`。首次启动用 Python 3 下载并校验隔离的 .NET SDK 11.0.101，然后编译 WPF 编辑器。选择已经包含 `Config/luban.conf` 的游戏目录或其 `Config` 目录。最近打开的工程和外观偏好只保存在 [本机配置目录](工作目录.md#环境配置) `Environment/Local/`。命令行可直接传入项目路径，例如 `.\Launchers\OpenLubanEditor.exe Framework\Tests\Smoke\Luban`。相对路径从框架根目录解析。若窗口未出现，检查 `Output/OpenLubanEditor.log`，也可在框架根目录执行 `py -3 Tools/desktop.py LubanEditor`。首次校验或导出前先按下节准备 Luban。
+在 Windows x64 双击框架目录下的 `Launchers/OpenLubanEditor.exe`。启动器依赖完整工作区，优先使用 [本机配置](工作目录.md#环境配置) 的 Python 3.10+，未指定时使用 `py -3`。首次启动用 Python 3 下载并校验隔离的 .NET SDK 11.0.101，然后编译 WPF 编辑器。选择已经包含 `Config/luban.conf` 的游戏目录或其 `Config` 目录。最近打开的工程和外观偏好只保存在 [本机配置目录](工作目录.md#环境配置) `Environment/Local/`。命令行可直接传入项目路径，例如 `.\Launchers\OpenLubanEditor.exe Framework\Tests\Smoke\Luban`。相对路径从框架根目录解析。若窗口未出现，检查 `Output/OpenLubanEditor.log`，也可在框架根目录执行 `py -3 Tools/desktop.py LubanEditor`。首次校验或导出前先按下节准备 Luban。
 
 左下角「外观」可选深色、浅色或跟随系统。偏好与[版本窗口](引擎工具.md)共享，切回已打开的窗口时自动同步。窄窗口会自动收起侧栏，点击左上角的侧栏按钮可以临时展开，点击遮罩或按 Esc 收起。侧栏收起时，标题栏仍可打开工程和选择外观。
 

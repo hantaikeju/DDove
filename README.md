@@ -20,7 +20,7 @@
 | 开发游戏 | `Projects/<游戏名>/`，业务文档在游戏自己的 `Wiki/` |
 | 维护框架 | `Framework/` 下的 Core 和适配层。教学示例放在 `Samples/`，单元、集成和冒烟测试放在 `Tests/` |
 | 查框架约定、研究经验 | `Docs/` 下的 [framework_wiki](Docs/framework_wiki/index.md) 和 [research_wiki](Docs/research_wiki/index.md) |
-| 查找环境配置 | `Environment/toolchain.json` 保存工具版本与校验值，`Environment/Local/` 保存本机设置。见 [环境配置](Docs/framework_wiki/工作目录.md#环境配置) |
+| 查找环境配置 | `Environment/toolchain.json` 保存工具版本与校验值，`Environment/Local/` 保存本机设置。PowerShell 中运行 `.\Environment\Activate.ps1` 可加载 Python、Node.js 和 PATH。见 [环境配置](Docs/framework_wiki/工作目录.md#环境配置) |
 | 检查上游依赖 | `Engine/` 和 `ThirdParty/` |
 | 选择版本、启动 Godot | 双击 `Launchers/OpenVersions.exe`，选好工程后点「构建并打开」。直接启动可运行 `.\Launchers\OpenVersions.exe --editor`。参见 [引擎工具](Docs/framework_wiki/引擎工具.md) |
 | 编辑配置表 | 双击 `Launchers/OpenLubanEditor.exe`，选择已有的游戏工程。参见 [Luban 配置](Docs/framework_wiki/Luban配置.md) |

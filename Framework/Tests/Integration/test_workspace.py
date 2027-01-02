@@ -1,5 +1,6 @@
 """Offline regression tests. Operate exclusively on throwaway repositories."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -88,7 +89,7 @@ class LayoutTests(unittest.TestCase):
                 self.assertEqual(binary[pe:pe + 6], b"PE\0\0\x64\x86")  # Windows x64
                 self.assertEqual(binary[pe + 92:pe + 94], b"\x02\0")  # GUI subsystem
 
-    @unittest.skipUnless(sys.platform == "win32" and shutil.which("py"), "Windows Python launcher")
+    @unittest.skipUnless(sys.platform == "win32", "Windows launchers")
     def test_desktop_launchers_route_arguments(self):
         # Run the real binaries with a recording backend, without installing SDKs.
         with tempfile.TemporaryDirectory() as tmp:
@@ -99,14 +100,25 @@ class LayoutTests(unittest.TestCase):
                 "import json, sys\nfrom pathlib import Path\n"
                 "Path('args.json').write_text(json.dumps(sys.argv[1:]), encoding='utf-8')\n",
                 encoding="utf-8")
+            config = root / "Environment/Local/paths.json"
+            config.parent.mkdir(parents=True)
             for tool in desktop.TOOLS:
                 with self.subTest(tool=tool):
                     exe = root / "Launchers" / f"Open{tool}.exe"
                     shutil.copyfile(self.repo / "Launchers" / exe.name, exe)
                     args = (["--editor", "net10"] if tool == "Versions" else []) + ["Projects/测试 & Game"]
-                    subprocess.run([exe, *args], cwd=tmp, check=True, timeout=15)
-                    actual = json.loads((root / "args.json").read_text(encoding="utf-8"))
-                    self.assertEqual(actual, ["--windowed", tool, *args])
+                    def run(env):
+                        subprocess.run([exe, *args], cwd=tmp, env=env, check=True, timeout=15)
+                        result = root / "args.json"
+                        actual = json.loads(result.read_text(encoding="utf-8"))
+                        self.assertEqual(actual, ["--windowed", tool, *args])
+                        result.unlink()
+
+                    if shutil.which("py"):
+                        run(os.environ)
+                    config.write_text(json.dumps({"python": sys.executable}), encoding="utf-8-sig")
+                    run(dict(os.environ, PATH=os.environ["SystemRoot"] + r"\System32"))
+                    config.unlink()
 
     def test_smoke_projects_survive_a_fresh_checkout(self):
         for location, folder, name in [(godot.SAMPLE, "Godot", "GodotSmoke"),
@@ -158,7 +170,7 @@ class LayoutTests(unittest.TestCase):
             self.assertEqual(profile(), defaults)
 
     def test_environment_preferences_are_private(self):
-        paths = ["Environment/Local/versions.json", "Environment/Local/roots.json",
+        paths = ["Environment/Local/paths.json", "Environment/Local/versions.json", "Environment/Local/roots.json",
                  "Environment/Local/luban-editor-last.txt", "Environment/Local/desktop-appearance.txt"]
         ignored = subprocess.check_output(["git", "check-ignore", "--", *paths], cwd=self.repo)
         self.assertEqual(ignored.decode().splitlines(), paths)

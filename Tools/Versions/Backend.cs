@@ -22,20 +22,10 @@ internal static class Backend
 
     internal static async Task<int> Run(string[] args, Action<string> append, string? log = null)
     {
-        var info = new ProcessStartInfo("py")
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            WorkingDirectory = Workspace.Home,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
-        };
-        info.Environment["PYTHONUTF8"] = "1";
+        var info = Workspace.Python("-u", "Tools/versions.py");
         info.Environment["PYTHONUNBUFFERED"] = "1";
         info.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en-US";
-        foreach (string value in new[] { "-3", "-u", "Tools/versions.py" }.Concat(args)) info.ArgumentList.Add(value);
+        foreach (string value in args) info.ArgumentList.Add(value);
         if (log != null) Directory.CreateDirectory(Path.GetDirectoryName(log)!);
         using var file = log == null ? null : new StreamWriter(log, false, new UTF8Encoding(false)) { AutoFlush = true };
         using var child = Process.Start(info) ?? throw new IOException("无法启动 Python");

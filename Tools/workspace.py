@@ -7,6 +7,7 @@ import sys
 
 import wiki
 import workspace_env
+import tool_paths
 
 ROOT = wiki.BASE
 UPSTREAM = ("Engine/Godot", "Engine/LeanCLR", "ThirdParty/Fantasy")
@@ -65,6 +66,8 @@ def main():
             if not path.is_dir():
                 raise ValueError(f"目录路径冲突 {path}")
         workspace_env.prepare()
+        if sys.platform == "win32":
+            tool_paths.initialize()
         print("本地工作目录与环境配置已就绪。没有下载依赖或切换版本。")
         return
 

@@ -34,7 +34,7 @@ def build():
         subprocess.run([exe, *args], env=toolchain, cwd=HERE, check=True)
 
     obj = out / "Launcher.obj"
-    run("cl.exe", "/nologo", "/std:c++17", "/utf-8", "/W4", "/O1", "/MT", "/EHsc", "/Brepro",
+    run("cl.exe", "/nologo", "/std:c++20", "/utf-8", "/W4", "/O1", "/MT", "/EHsc", "/Brepro",
         "/c", "/Fo" + str(obj), "Launcher.cpp")
     template = Template((HERE / "Launcher.rc.in").read_text(encoding="utf-8"))
     for tool, (description, icon) in TOOLS.items():
@@ -45,7 +45,7 @@ def build():
         rc.write_text(template.substitute(tool=tool, description=description, icon=icon), encoding="utf-8")
         run("rc.exe", "/nologo", "/c65001", "/fo", resource, rc)
         run("link.exe", "/nologo", "/SUBSYSTEM:WINDOWS", "/Brepro", "/OUT:" + str(target),
-            obj, resource, "kernel32.lib", "user32.lib")
+            obj, resource, "kernel32.lib", "user32.lib", "windowsapp.lib")
         print(target)
 
 
