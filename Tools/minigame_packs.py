@@ -1,4 +1,4 @@
-"""Build a local bootstrap and content-addressed data packs from a staged LeanCLR Web tree."""
+"""Build a local bootstrap and content-addressed data packs from a staged LeanCLR project."""
 import argparse
 import hashlib
 import json
@@ -18,7 +18,7 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def partition(stage, groups):
+def partition(stage, groups, *, shared=None, native=False):
     stage = stage.resolve()
     files = {p.relative_to(stage).as_posix() for p in stage.rglob("*") if p.is_file()}
     if not {"project.godot", ".leanclr/manifest.json"} <= files:
@@ -26,8 +26,11 @@ def partition(stage, groups):
     if any(not (stage / f).resolve().is_relative_to(stage) for f in files):
         raise ValueError("Staged file outside game tree")
     manifest = json.loads((stage / ".leanclr/manifest.json").read_text(encoding="utf-8"))
-    if manifest["target"] != "wasm" or manifest["pointer_bits"] != 32:
-        raise ValueError("Expected a Wasm32 runtime")
+    expected = ("native", 64) if native else ("wasm", 32)
+    if (manifest["target"], manifest["pointer_bits"]) != expected:
+        raise ValueError(f"Expected a {expected[0]} {expected[1]}-bit runtime")
+    project = (stage / "project.godot").read_text(encoding="utf-8-sig")
+    main = re.search(r'^run/main_scene="([^"]+)"', project, re.M)
     remaining = files.copy()
     parts = []
     for group in groups:
@@ -37,7 +40,9 @@ def partition(stage, groups):
                     not s or s.startswith(".") for s in path[6:].split("/")):
                 raise ValueError(f"Invalid resource path {path}")
             name = path[6:]
-            if name.endswith(".tres") and name in files:
+            if main and path == main[1]:
+                raise ValueError("The startup scene must remain in boot.pck")
+            if name.endswith((".tscn", ".tres")) and name in files:
                 selected.add(name)
             elif name + ".import" in files:
                 meta = name + ".import"
@@ -47,29 +52,36 @@ def partition(stage, groups):
                     raise ValueError(f"Missing or unsupported import for {path}")
                 selected.update([meta, *targets])
             else:
-                raise ValueError(f"Only staged .tres and supported Godot imports can be split: {path}")
+                raise ValueError(f"Only staged .tscn, .tres and supported Godot imports can be split: {path}")
         if not selected <= remaining:
             raise ValueError("Overlapping groups must be merged")
         remaining -= selected
         parts.append((group, selected))
-    # The runtime pins a whole pack. External text references may point into
-    # boot or the same group, but not another independently evictable pack.
+    # The startup scene can only see boot. After the session scene is mounted,
+    # its dependencies are shared for the lifetime of that instance.
     owner = {path: i for i, (group, _) in enumerate(parts) for path in group}
+    if shared is not None and (shared not in owner or not shared.endswith(".tscn")):
+        raise ValueError("Missing shared session scene")
+    shared_owner = owner.get(shared)
     for name in files:
         if not name.endswith((".tscn", ".tres")):
             continue
         text = (stage / name).read_text(encoding="utf-8-sig")
         for target in re.findall(r'^\s*\[ext_resource\s+[^\n]*?\bpath="(res://[^"]+)"', text, re.M):
-            if target in owner and owner[target] != owner.get("res://" + name):
-                raise ValueError(f"{name} references separately unloadable {target}. Keep together or put dependency in boot.")
+            source = owner.get("res://" + name)
+            if target not in owner or owner[target] == source:
+                continue
+            if source is not None and owner[target] == shared_owner:
+                continue
+            raise ValueError(f"{name} references separately unloadable {target}. Keep together or put dependency in boot.")
     return remaining, parts
 
 
-def build(stage, output, groups, *, previous=None, editor=None):
+def build(stage, output, groups, *, previous=None, editor=None, shared=None, native=False):
     if output.is_relative_to(stage):
         raise ValueError("Output must be outside the staged game")
-    bootstrap, parts = partition(stage, groups)
-    cdn = output / "cdn"
+    bootstrap, parts = partition(stage, groups, shared=shared, native=native)
+    cdn = output / ("Packs" if native else "cdn")
     cdn.mkdir(parents=True, exist_ok=True)
     editor = editor or godot.install()
     baseline = {}
@@ -115,14 +127,22 @@ def build(stage, output, groups, *, previous=None, editor=None):
             for path in group:
                 routes[path] = {"hash": key, "size": size}
             print(f"{key}  {size} bytes  {group}")
+        if native:
+            # Anchor local sidecar hashes in Game.pck, not the writable file index.
+            index_path = ".leanclr/packs.list"
+            (stage / index_path).write_text("".join(
+                f"{item['hash']} {path}\n" for path, item in sorted(routes.items())), encoding="utf-8")
+            bootstrap.add(index_path)
         boot = work / "boot.pck"
         pack(boot, bootstrap)
         index = {"bootstrap": digest(boot), "routes": routes}
         (work / "packs.json").write_text(json.dumps(index, indent=2), encoding="utf-8")
-        boot.replace(output / "boot.pck")
+        boot.replace(output / ("Game.pck" if native else "boot.pck"))
         (work / "packs.json").replace(output / "packs.json")
-        (output / "inputs.json").write_text(json.dumps(inputs, indent=2), encoding="utf-8")
-    print("Bootstrap and index stay local. Only cdn/*.pck are distribution candidates.")
+        if not native:
+            (output / "inputs.json").write_text(json.dumps(inputs, indent=2), encoding="utf-8")
+    if not native:
+        print("Bootstrap and index stay local. Only cdn/*.pck are distribution candidates.")
     return {"rebuilt": len(parts) - reused, "reused": reused}
 
 

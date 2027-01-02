@@ -74,6 +74,11 @@ def parse(args):
         raise ValueError("渠道配置已变更，请刷新后重新确认")
     if opts.pack_mib is None:
         opts.pack_mib = opts.profile["packMiB"]
+    opts.remote = None
+    opts.portrait = False
+    opts.environment = opts.profile["environment"]
+    if opts.environment and opts.cdn is not None and opts.cdn != opts.profile["cdn"]:
+        raise ValueError("项目已启用 BuildSettings.json，不能覆盖 CDN 地址")
     if opts.cdn is None:
         opts.cdn = opts.profile["cdn"]
     channels.validate_delivery(opts.adapter, opts.pack_mib, opts.cdn)
@@ -89,6 +94,8 @@ def preflight(opts):
     spec = publication.check_bridge()
     bcl = leanclr.runtime_dir()
     if web:
+        if opts.environment and opts.cdn and not data.get("packs"):
+            raise ValueError("远程清单需要独立 PCK")
         if opts.adapter == "minigame" and not data.get("packs"):
             raise ValueError("小游戏预设需要至少一组独立 PCK")
         if opts.adapter == "minigame" and not shutil.which("node"):
@@ -110,11 +117,14 @@ def preflight(opts):
     if subprocess.check_output([editor, "--headless", "--version"], text=True).strip() != godot.VERSION:
         raise ValueError("Godot 编辑器版本与锁定版本不一致")
     print(f"{opts.project} · {opts.target} · {opts.channel} · {len(paths)} 项输入 · .NET 10")
+    if opts.environment:
+        print("BuildSettings · " + opts.environment + (" · " + opts.cdn + "/CDNVersionConfig.json" if opts.cdn else ""))
     if web:
         print(f"{len(data.get('packs', []))} 组独立资源 · {opts.mode} · {opts.pack_mib} MiB · "
               + ("CDN 仅生成文件" if opts.cdn else "本地内置"))
     else:
-        print("Windows x64 整包 · 运行无界面启动检查")
+        layout = "本地分包" if data.get("windowsPacks") else "整包"
+        print(f"Windows x64 {layout} · 运行无界面启动检查")
     return client, preset, data, editor, spec, bcl
 
 
@@ -130,12 +140,16 @@ def input_digest(client, preset, data):
     return hashlib.sha256(json.dumps([packs.digest(preset), files]).encode()).hexdigest()
 
 
-def windows(result, opts, editor, game, manifest):
+def windows(result, opts, editor, game, manifest, data):
     folder = result / opts.target
     folder.mkdir()
     for suffix in (".exe", ".console.exe"):
         shutil.copyfile(publication.WINDOWS.with_suffix(suffix), folder / ("Game" + suffix))
-    player.pack(editor, game, folder / "Game.pck", manifest)
+    stats = {"reused": 0, "rebuilt": 0}
+    if data.get("windowsPacks"):
+        stats = packs.build(game, folder, data["packs"], editor=editor, shared=data.get("sharedPack"), native=True)
+    else:
+        player.pack(editor, game, folder / "Game.pck", manifest)
     run = subprocess.run([folder / "Game.console.exe", "--headless", "--quit-after", "180"],
                          env=dict(os.environ, DDOVE_TRACE_CALLBACKS="1"), cwd=folder,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", timeout=60)
@@ -145,7 +159,7 @@ def windows(result, opts, editor, game, manifest):
     elif (run.returncode or player.READY not in run.stdout.splitlines()
           or any(m in run.stdout for m in ("ERROR:", "[ERROR]", "LEANCLR_GODOT_FATAL"))):
         raise RuntimeError("Windows LeanCLR 启动检查失败")
-    return {"reused": 0, "rebuilt": 0}
+    return stats
 
 
 def browser(web, split, opts, game):
@@ -163,16 +177,22 @@ def browser(web, split, opts, game):
     name = re.search(r'^config/name="([^"]+)"', project, re.M)
     title = html.escape(name[1] if name else opts.project)
     page = (ADAPTER / "webgl.html").read_text(encoding="utf-8")
-    (web / "index.html").write_text(page.replace("__TITLE__", title), encoding="utf-8")
     # Keep the shared pack scheduler scoped to an ES module in a browser.
     script = (ADAPTER / "minigame-packs.js").read_text(encoding="utf-8")
-    (web / "packs.js").write_text("const module = {};\n" + script + "\nexport { createPacks };\n", encoding="utf-8")
-    save(web / "web.json", dict(routes=index["routes"], base=opts.cdn.rstrip("/") or "./packs",
-                               budget=opts.pack_mib * 1024 * 1024,
-                               sizes={f: (web / f).stat().st_size for f in ("index.wasm", "index.pck")}))
+    (web / "packs.js").write_text("const module = {};\n" + script + "\nexport { createPacks, resolveRoutes };\n", encoding="utf-8")
+    config = dict(routes={} if opts.remote else index["routes"], remote=opts.remote,
+                  base=opts.cdn.rstrip("/") or "./packs", budget=opts.pack_mib * 1024 * 1024,
+                  sizes={f: (web / f).stat().st_size for f in ("index.wasm", "index.pck")})
+    if opts.remote:
+        # One JSON request at startup. Never treat a URL or resource name as HTML.
+        entry = json.dumps(config).replace("<", "\\u003c")
+    else:
+        save(web / "web.json", config)
+        entry = "await localConfig()"
+    (web / "index.html").write_text(page.replace("__TITLE__", title).replace("__CONFIG__", entry), encoding="utf-8")
 
 
-def build_web(work, result, opts, editor, game, groups, previous):
+def build_web(work, result, opts, editor, game, groups, previous, *, shared=None):
     is_browser = opts.adapter == "browser"
     web = result / opts.target if is_browser else work / "web"
     web.mkdir()
@@ -184,10 +204,20 @@ def build_web(work, result, opts, editor, game, groups, previous):
             with template.open("godot." + ext) as src, (web / ("index." + ext)).open("wb") as dst:
                 shutil.copyfileobj(src, dst)
     split = result / "Packs"
-    stats = packs.build(game, split, groups, previous=previous, editor=editor)
+    stats = packs.build(game, split, groups, previous=previous, editor=editor, shared=shared)
+    if opts.environment and opts.cdn:
+        routes = json.loads((split / "packs.json").read_text(encoding="utf-8"))["routes"]
+        identity = dict(platform=opts.target, channel=opts.channel)
+        save(split / "cdn/CDNVersionConfig.json",
+             dict(**identity, version=channels.fingerprint(routes)[:16], routes=routes))
+        opts.remote = dict(**identity, paths=sorted(routes), url=opts.cdn + "/CDNVersionConfig.json")
+        if any(len(group) > 1 for group in groups):
+            opts.remote["groups"] = [group for group in groups if len(group) > 1]
     if is_browser:
         browser(web, split, opts, game)
     else:
+        project = (game / "project.godot").read_text(encoding="utf-8")
+        opts.portrait = bool(re.search(r'^window/handheld/orientation=1$', project, re.M))
         minigame(opts, web, split, result)
     if {p.name for p in result.iterdir()} != {"Packs", opts.target}:
         raise RuntimeError("构建目录包含目标平台以外的产物")
@@ -197,6 +227,11 @@ def build_web(work, result, opts, editor, game, groups, previous):
 def minigame(opts, web, split, result):
     command = ["node", ROOT / "Tools/minigame_probe.mjs", opts.target, web, "--packs", split,
                "--pack-mib", str(opts.pack_mib), "--output", result]
+    if opts.portrait:
+        command.append("--portrait")
+    if opts.remote:
+        save(split / "remote.json", opts.remote)
+        command += ["--remote", str(split / "remote.json")]
     if opts.profile["appId"]:
         command += ["--app-id", opts.profile["appId"]]
     if opts.cdn:
@@ -242,7 +277,7 @@ def execute(opts, run_id):
     report = {"inputs": input_digest(client, preset, data), "project": opts.project, "target": opts.target, "run": run_id, "framework": revision(ROOT),
               "source": revision(client), "preset": packs.digest(preset), "runtime": spec["corelib"]["version"],
               "mode": opts.mode if web else "full", "template": packs.digest(WEB if web else publication.WINDOWS)}
-    report.update(channel=opts.channel, channelDigest=opts.profile["digest"],
+    report.update(environment=opts.environment, channel=opts.channel, channelDigest=opts.profile["digest"],
                   deliveryDigest=channels.fingerprint([opts.profile["digest"], opts.pack_mib, opts.cdn]))
     if web:
         report.update(budgetMiB=opts.pack_mib, distribution="cdn" if opts.cdn else "embedded")
@@ -254,10 +289,14 @@ def execute(opts, run_id):
         game, manifest = publication.stage(work, client, data, editor, spec, bcl, web)
         with (game / "project.godot").open("a", encoding="utf-8") as project:
             project.write(f'\n[ddove]\nbuild/platform="{opts.target}"\nbuild/channel="{opts.channel}"\n')
+            if opts.environment:
+                project.write(f'build/environment="{opts.environment}"\n')
         if web:
-            stats = build_web(work, result, opts, editor, game, data.get("packs", []), previous)
+            stats = build_web(work, result, opts, editor, game, data.get("packs", []), previous,
+                              shared=data.get("sharedPack"))
         else:
-            stats = windows(result, opts, editor, game, manifest)
+            stats = windows(result, opts, editor, game, manifest, data)
+            report["distribution"] = "local-packs" if data.get("windowsPacks") else "embedded"
         report.update(stats, seconds=round(time.monotonic() - started, 2))
         report["artifacts"] = {p.relative_to(result).as_posix(): dict(bytes=p.stat().st_size, sha256=packs.digest(p))
                                for p in sorted(result.rglob("*")) if p.is_file()}

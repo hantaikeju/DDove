@@ -19,7 +19,7 @@ internal partial class Center : Window
     string BuildRoot => Selected == "AssetSmoke" ? Path.Combine(Workspace.Home, "Framework", "Tests", "Smoke", "Assets")
         : Path.Combine(Games, Selected, "Build");
     record PlatformInfo(string Id, string Name, string Adapter, Profile[] Channels);
-    record Profile(string Id, string Name, int PackMiB, string Cdn, string AppId, string Digest, string? Error)
+    record Profile(string Id, string Name, int PackMiB, string Cdn, string AppId, string Digest, string? Error, string? Environment)
     {
         public string Label => Id == Name || (Id == "default" && Name == "默认") ? Name : $"{Name} · {Id}";
     }
@@ -55,6 +55,13 @@ internal partial class Center : Window
         };
         Channel.SelectionChanged += (_, _) => { if (Channel.SelectedItem is Profile profile) Refresh(profile); };
         Reload.Click += async (_, _) => await LoadCatalog(true);
+        EditCdn.Click += (_, _) => Safe(() =>
+        {
+            var settings = Path.Combine(BuildRoot, "BuildSettings.json");
+            if (!File.Exists(settings)) throw new FileNotFoundException("请刷新项目配置", settings);
+            Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "notepad.exe"))
+                { UseShellExecute = false, ArgumentList = { settings } });
+        });
         Profiles.Click += (_, _) => Safe(() =>
         {
             string folder = Path.Combine(BuildRoot, "Channels", Platform);
@@ -186,6 +193,13 @@ internal partial class Center : Window
         active = new(Selected, Platform, ChannelId, profile.Digest);
         var current = drafts.GetValueOrDefault(active, (0, profile.PackMiB.ToString(), profile.Cdn));
         (Mode.SelectedIndex, Budget.Text, Cdn.Text) = current;
+        Cdn.IsReadOnly = !string.IsNullOrEmpty(profile.Environment);
+        ManualCdn.Visibility = Cdn.IsReadOnly ? Visibility.Collapsed : Visibility.Visible;
+        ManagedCdn.Visibility = Cdn.IsReadOnly ? Visibility.Visible : Visibility.Collapsed;
+        CdnLabel.Text = $"CDN · {profile.Environment}";
+        Cdn.ToolTip = Cdn.IsReadOnly
+            ? "在环境配置中填写 HTTPS 根目录，平台和渠道自动追加。保存后点刷新。"
+            : "仅生成文件，不上传。使用 HTTPS 地址，请勿填写密钥。";
         bool native = Adapter == "windows";
         Web.Visibility = native ? Visibility.Collapsed : Visibility.Visible;
         Native.Visibility = native ? Visibility.Visible : Visibility.Collapsed;
@@ -193,6 +207,10 @@ internal partial class Center : Window
         Log.Text = native ? "预检会核对项目、桥接依赖和 Windows 模板。\n\n构建完成后可打开产物目录查看报告。"
             : Adapter == "browser" ? "生成独立网页和按需加载的 PCK。\n\n打包后点击「浏览器预览」。服务只监听本机。切换项目、平台或渠道、重新预检、打包或关闭窗口会停止服务。\n\n留空 CDN 地址即可在本机验证全部资源。"
             : "每次构建生成新的开发者工具工程。\n\n增量模式仅复用通过校验的独立资源包。启动包始终重新生成。\n\n填写 CDN 地址后仅生成待分发文件，不会上传。";
+        if (Cdn.IsReadOnly)
+            Log.Text = $"BuildSettings.json · {profile.Environment}\n\n" +
+                (native ? "Windows 本地资源，按项目预设打包" : profile.Cdn.Length == 0 ? "本地内置资源。使用 CDN 时，点击「编辑环境配置」，填写 test 或 release 的 HTTPS 根目录，切换 environment 后保存并刷新。" :
+                 $"启动时读取一次 {profile.Cdn}/CDNVersionConfig.json\n\n仅生成待分发文件，不会上传。");
         if (Adapter == "minigame")
             Log.Text += "\n\nAppID · " + (profile.AppId.Length == 0 ? "留空，导入后选择测试身份" : profile.AppId);
         Safe(() =>

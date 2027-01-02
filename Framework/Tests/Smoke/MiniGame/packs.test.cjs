@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createPacks } = require('../../../Adapters/LeanCLR.Godot/minigame-packs.js');
+const { resolveRoutes, createPacks } = require('../../../Adapters/LeanCLR.Godot/minigame-packs.js');
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const hash = 'a'.repeat(64);
@@ -12,6 +12,37 @@ const routes = {
 };
 const one = 'res://one';
 const ok = (request, size = 4) => request.success({ statusCode: 200, data: new ArrayBuffer(size) });
+
+test('one manifest selects new bytes directly, no fallback or channel pointer', async () => {
+    const remote = { url: 'https://example.invalid/CDNVersionConfig.json', platform: 'WebGL',
+        channel: 'default', paths: [one] };
+    const manifest = { platform: 'WebGL', channel: 'default', version: 'older',
+        routes: { [one]: { hash: 'b'.repeat(64), size: 8 } } };
+    let data = manifest;
+    const requests = [];
+    const api = { request({url, success}) { requests.push(url); success({statusCode: 200, data}); } };
+    assert.equal(await resolveRoutes(api, routes, null), routes);
+    assert.equal(await resolveRoutes(api, routes, remote), manifest.routes);
+    assert.deepEqual(requests, [remote.url]);
+    for (const bad of [{channel: 'qa'}, {platform: 'WeChat'}, {routes}, {routes: {}},
+        {routes: {[one]: {hash, size: 9000000}}}, {routes: {[one]: {hash: '../', size: 3}}}]) {
+        data = {...manifest, ...bad};
+        await assert.rejects(resolveRoutes(api, routes, remote), /CDN/);
+    }
+    assert.equal(requests.length, 7);
+});
+
+test('CDN updates preserve scene and static dependency groups', async () => {
+    const alias = 'res://alias';
+    const remote = { url: 'https://example.invalid/CDNVersionConfig.json', platform: 'WebGL',
+        channel: 'default', paths: [one, alias], groups: [[one, alias]] };
+    const data = { platform: 'WebGL', channel: 'default', version: '1',
+        routes: { [one]: routes[one], [alias]: routes[alias] } };
+    const api = { request({success}) { success({statusCode: 200, data}); } };
+    assert.equal(await resolveRoutes(api, {}, remote), data.routes);
+    data.routes[alias] = routes['res://two'];
+    await assert.rejects(resolveRoutes(api, {}, remote), /CDN/);
+});
 
 function fixture({ base = 'https://example.invalid/data', cache, writeFails = false, budget } = {}) {
     const reads = [], writes = [], requests = [], staged = [], logs = [];

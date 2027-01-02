@@ -149,6 +149,8 @@ public sealed partial class LocalAssets
             if (exited || !Live(parent)) return null;
             var instance = scene.Value.Instantiate();
             parent.AddChild(instance);
+            if (!GodotObject.IsInstanceValid(instance) || !Live(instance)) return null;
+            _scheduler.Packs.RetainUntilExit(instance, scene.Value.ResourcePath);
             return instance;
         }
         catch (Exception) when (exited || _disposed || !Live(parent))

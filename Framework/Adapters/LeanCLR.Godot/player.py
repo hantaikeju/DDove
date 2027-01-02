@@ -30,6 +30,12 @@ def sample_name(sample):
     return project.stem
 
 
+def leanclr_project(project):
+    # Godot 4.8 reads this exact root key for OS.HasFeature("leanclr").
+    # A plain "custom_features" setting leaves C# scene loads on worker threads.
+    return project.replace("config_version=5", 'config_version=5\n_custom_features="leanclr"', 1)
+
+
 def stage(out, spec, bcl, sample, game, *, web=False):
     name = sample_name(sample)
     build = out / "build/m1"
@@ -37,7 +43,7 @@ def stage(out, spec, bcl, sample, game, *, web=False):
     if inputs["sample"] != str(sample) or any(sha(Path(p)) != h for p, h in inputs["sources"].items()):
         raise ValueError("Sample changed during the build")
     project = (sample / "project.godot").read_text(encoding="utf-8")
-    project = project.replace("config_version=5", 'config_version=5\ncustom_features="leanclr"', 1)
+    project = leanclr_project(project)
     project = project.replace(f'assembly_name="{name}"', 'assembly_name="Gameplay"')
     project += '\n[physics]\n3d/physics_engine="Dummy"\n'
     (game / "project.godot").write_text(project, encoding="utf-8")

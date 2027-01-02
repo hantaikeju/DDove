@@ -97,6 +97,7 @@ internal sealed class ProjectFileSystem : DefaultEditorFileSystem
         {
             try
             {
+                scheduler.LocalPacks?.Prepare(path);
                 if (!scheduler.Packs.Prepare(path)) return false;
                 if (!ResourceLoader.Exists(path))
                 {

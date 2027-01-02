@@ -8,8 +8,8 @@ import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
 
 const probeRoot = fileURLToPath(new URL('../Output/MiniGameProbe/', import.meta.url));
-const { positionals, values: { packs, cdn, output, 'app-id': appId = '', 'pack-mib': mib } } = parseArgs({
-    allowPositionals: true, options: { 'app-id': { type: 'string' }, output: { type: 'string' }, packs: { type: 'string' }, cdn: { type: 'string' }, 'pack-mib': { type: 'string' } }
+const { positionals, values: { packs, cdn, remote, portrait, output, 'app-id': appId = '', 'pack-mib': mib } } = parseArgs({
+    allowPositionals: true, options: { portrait: { type: 'boolean' }, remote: { type: 'string' }, 'app-id': { type: 'string' }, output: { type: 'string' }, packs: { type: 'string' }, cdn: { type: 'string' }, 'pack-mib': { type: 'string' } }
 });
 const root = output ?? probeRoot;
 if (output !== undefined) assert.ok(output && positionals.length === 2, 'Custom output requires a Web build');
@@ -108,7 +108,7 @@ function generate(host) {
         const project = { projectname, appid: appId, setting: { es6: true }, ...projectOptions };
         writeFileSync(config, JSON.stringify(project, null, 2) + '\n', { flag: 'wx' });
     }
-    const game = { deviceOrientation: 'landscape', ...gameOptions };
+    const game = { deviceOrientation: portrait ? 'portrait' : 'landscape', ...gameOptions };
     if (workers) {
         // DevTools also requests a worker bundle for this single-threaded probe.
         game.workers = 'workers';
@@ -138,7 +138,8 @@ function generate(host) {
     }
     const entry = web ? js.replace('__PACK_BYTES__', packSize)
         .replace('__PACK_BUDGET__', budget)
-        .replace('__ROUTES__', () => JSON.stringify(routes))
+        .replace('__ROUTES__', () => JSON.stringify(remote ? {} : routes))
+        .replace('__REMOTE__', () => remote ? JSON.stringify(JSON.parse(readFileSync(remote, 'utf8'))) : 'null')
         .replace('__CDN__', () => JSON.stringify((cdn || '').replace(/\/+$/, ''))) : js;
     writeFileSync(join(dir, 'game.js'), entry);
     writeFileSync(join(dir, 'game.json'), JSON.stringify(game, null, 2) + '\n');

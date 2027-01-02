@@ -1,6 +1,6 @@
-/* Single-threaded simulator host. The optional data pack index is bundled locally. */
-const { createPacks, readFile } = require('./ddove-packs.js');
-const routes = __ROUTES__;
+/* Single-threaded simulator host. */
+const { createPacks, readFile, resolveRoutes } = require('./ddove-packs.js');
+const remote = __REMOTE__;
 const cdn = __CDN__;
 const api = __API__;
 const wasm = typeof __WASM__ !== 'undefined' ? __WASM__ : api.__WASM__;
@@ -32,6 +32,22 @@ function environment(canvas, info) {
         getContext: (type, options) => canvas.getContext(type, options),
         getBoundingClientRect: () => ({ left: 0, top: 0, width, height, right: width, bottom: height })
     };
+    const handlers = new Map();
+    const touches = { touchstart: 'TouchStart', touchmove: 'TouchMove', touchend: 'TouchEnd', touchcancel: 'TouchCancel' };
+    surface.addEventListener = (event, listener) => {
+        const name = touches[event];
+        if (!name || !api['on' + name]) return;
+        const handler = e => listener({changedTouches: Array.from(e.changedTouches, t => ({
+            identifier: t.identifier, clientX: t.clientX ?? t.x, clientY: t.clientY ?? t.y
+        })), cancelable: false});
+        handlers.set(listener, handler);
+        api['on' + name](handler);
+    };
+    surface.removeEventListener = (event, listener) => {
+        const off = 'off' + touches[event];
+        if (handlers.has(listener) && api[off]) api[off](handlers.get(listener));
+        handlers.delete(listener);
+    };
     const document = {
         ...element(), body, head: element(), activeElement: surface,
         querySelector: selector => selector === '#canvas' ? surface : null,
@@ -47,6 +63,12 @@ function environment(canvas, info) {
         TextDecoder: typeof TextDecoder === 'function' ? TextDecoder : undefined,
     };
     window.window = window;
+    if (api.getStorageSync && api.setStorageSync) {
+        window.localStorage = {
+            getItem: key => api.getStorageSync(key) || '',
+            setItem: (key, value) => api.setStorageSync(key, value)
+        };
+    }
     window.performance = typeof performance !== 'undefined' ? performance : { now: () => Date.now() };
     return window;
 }
@@ -54,6 +76,7 @@ function environment(canvas, info) {
 async function start() {
     const standard = typeof WebAssembly !== 'undefined' ? WebAssembly : null;
     if (!wasm && !standard) throw new Error('__WASM__ unavailable');
+    const routes = await resolveRoutes(api, __ROUTES__, remote);
     const files = api.getFileSystemManager();
     const canvas = api.createCanvas();
     const env = environment(canvas, api.getWindowInfo ? api.getWindowInfo() : api.getSystemInfoSync());

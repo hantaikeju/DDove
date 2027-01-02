@@ -77,11 +77,14 @@
                <TextBox x:Name="Budget" Text="16" Height="36" ToolTip="0 表示尽快释放空闲包"/>
              </StackPanel>
            </Grid>
-           <TextBlock Text="CDN 根地址 · 留空则内置资源" Style="{StaticResource Label}"/>
+           <TextBlock x:Name="ManualCdn" Text="CDN 根地址 · 留空则内置资源" Style="{StaticResource Label}"/>
+           <TextBlock x:Name="ManagedCdn" Visibility="Collapsed" Style="{StaticResource Label}">
+             <Run x:Name="CdnLabel"/> · <Hyperlink x:Name="EditCdn" Foreground="{DynamicResource Mint}" ToolTip="在记事本中编辑 Build/BuildSettings.json，保存后点刷新">编辑环境配置</Hyperlink>
+           </TextBlock>
            <TextBox x:Name="Cdn" Height="36" ToolTip="仅生成文件，不上传。使用 HTTPS 地址，请勿填写密钥。"/>
          </StackPanel>
          <TextBlock x:Name="Native" Margin="1,24,0,0" Foreground="{DynamicResource Sub}" TextWrapping="Wrap" LineHeight="23"
-           Text="生成 Windows 可执行文件和完整 PCK。打包后自动运行无界面启动检查。"/>
+           Text="Windows 使用本地资源，按项目预设生成整包或独立 PCK。打包后自动运行无界面启动检查。"/>
        </StackPanel>
      </Border>
      <Border Grid.Column="2" Style="{StaticResource Card}">

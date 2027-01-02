@@ -1,4 +1,46 @@
-// Local build index only. A server cannot add routes or replace the expected digests.
+// Only opt-in builds delegate pack selection to the project's trusted HTTPS origin.
+async function resolveRoutes(api, local, remote) {
+    if (!remote) return local;
+    const data = await new Promise((resolve, reject) => {
+        let task;
+        const timer = setTimeout(() => {
+            reject(new Error('CDN 清单请求超时'));
+            if (task && task.abort) task.abort();
+        }, 16000);
+        try {
+            task = api.request({
+                url: remote.url, method: 'GET', dataType: 'json', timeout: 15000,
+                success(res) {
+                    clearTimeout(timer);
+                    if (res.statusCode !== 200) reject(new Error('CDN 清单 HTTP ' + res.statusCode));
+                    else resolve(res.data);
+                },
+                fail(err) { clearTimeout(timer); reject(new Error((err && err.errMsg) || 'CDN 清单请求失败')); }
+            });
+        } catch (err) { clearTimeout(timer); reject(err); }
+    });
+    const info = typeof data === 'string' ? JSON.parse(data) : data;
+    if (!info || info.platform !== remote.platform || info.channel !== remote.channel ||
+        typeof info.version !== 'string' || !info.version.trim() || !info.routes ||
+        Object.keys(info.routes).length !== remote.paths.length) throw new Error('CDN 清单与当前包不匹配');
+    const sizes = new Map();
+    for (const path of remote.paths) {
+        const part = info.routes[path];
+        if (!part || typeof part.hash !== 'string' || !/^[a-f0-9]{64}$/.test(part.hash) ||
+            !Number.isSafeInteger(part.size) || part.size < 1 || part.size > 8 * 1024 * 1024 ||
+            (sizes.has(part.hash) && sizes.get(part.hash) !== part.size))
+            throw new Error('CDN 分包记录错误 ' + path);
+        sizes.set(part.hash, part.size);
+    }
+    // Static scene dependencies must still mount in the same file after a CDN update.
+    for (const group of remote.groups || []) {
+        const hash = info.routes[group[0]].hash;
+        if (group.some(path => info.routes[path].hash !== hash))
+            throw new Error('CDN 分包依赖不匹配 ' + group[0]);
+    }
+    return info.routes;
+}
+
 function readFile(files, filePath) {
     return new Promise((resolve, reject) => files.readFile({
         filePath, success: result => resolve(result.data), fail: reject
@@ -208,4 +250,4 @@ function createPacks(api, engine, routes, base, log, budget = 16 * 1024 * 1024) 
     };
 }
 
-module.exports = { createPacks, readFile };
+module.exports = { createPacks, readFile, resolveRoutes };

@@ -24,6 +24,24 @@ class ChannelTests(unittest.TestCase):
         package.save(path, data)
         return path
 
+    def test_build_settings(self):
+        self.profile()
+        path = self.base / "BuildSettings.json"
+        args = ["--target=WeChat", "--channel=partner"]
+        package.save(path, dict(environment="local"))
+        self.assertEqual(package.parse(args).cdn, "")
+        package.save(path, dict(environment="release"))
+        with self.assertRaisesRegex(ValueError, "release"):
+            package.parse(args)
+        package.save(path, dict(environment="release", test="https://test.invalid", release="https://prod.invalid/r/"))
+        self.assertEqual(package.parse(args).cdn, "https://prod.invalid/r/WeChat/partner")
+        with self.assertRaisesRegex(ValueError, "覆盖"):
+            package.parse(args + ["--cdn="])
+        self.assertEqual(package.parse(["--target=Windows"]).cdn, "")
+        self.profile(cdn="https://override.invalid")
+        with self.assertRaisesRegex(ValueError, "移除"):
+            package.parse(args)
+
     def test_discovery_and_precedence(self):
         self.profile(name="合作测试", packMiB=8, cdn="https://example.org/packages")
         self.profile("Douyin", packMiB=0)
@@ -119,3 +137,15 @@ class ChannelTests(unittest.TestCase):
             config = json.loads((result / target / "project.config.json").read_text(encoding="utf-8"))
             self.assertEqual(config["appid"], api + "TestOnly")
             self.assertIn("const api = " + api + ";", (result / target / "game.js").read_text(encoding="utf-8"))
+            opts.portrait = True
+            opts.cdn = "https://cdn.invalid/" + target + "/partner"
+            opts.remote = dict(platform=target, channel="partner", paths=["res://Icon.tres"],
+                               url=opts.cdn + "/CDNVersionConfig.json")
+            result = self.root / ("remote-" + target)
+            package.minigame(opts, web, split, result)
+            entry = (result / target / "game.js").read_text(encoding="utf-8")
+            self.assertEqual(entry.count(opts.remote["url"]), 1)
+            self.assertNotIn(key, entry)
+            self.assertFalse(list((result / target).glob("ddove-*.bin")))
+            settings = json.loads((result / target / "game.json").read_text(encoding="utf-8"))
+            self.assertEqual(settings["deviceOrientation"], "portrait")

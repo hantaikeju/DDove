@@ -46,26 +46,31 @@ if (location.protocol === 'file:') stop('请在打包中心点击「浏览器预
 </script>
 <script src="index.js"></script>
 <script type="module">
-import { createPacks } from './packs.js';
+import { createPacks, resolveRoutes } from './packs.js';
 
 const transport = {
     getFileSystemManager: () => ({}),
-    request({ url, success, fail }) {
+    request({ url, dataType, success, fail }) {
         const task = new AbortController();
         fetch(url, { signal: task.signal, cache: 'no-cache' })
-            .then(async response => success({statusCode: response.status, data: await response.arrayBuffer()}))
+            .then(async response => success({statusCode: response.status, data: dataType === 'json' ? await response.text() : await response.arrayBuffer()}))
             .catch(fail);
         return task;
     }
 };
 
+async function localConfig() {
+    const response = await fetch('./web.json', {cache: 'no-cache'});
+    if (!response.ok) throw new Error('启动配置加载失败 HTTP ' + response.status);
+    return response.json();
+}
+
 async function boot() {
     if (finished) return;
     if (!window.WebAssembly || !document.createElement('canvas').getContext('webgl2'))
         throw new Error('当前浏览器需要启用 WebGL 2 和 WebAssembly');
-    const response = await fetch('./web.json', {cache: 'no-cache'});
-    if (!response.ok) throw new Error('启动配置加载失败 HTTP ' + response.status);
-    const config = await response.json();
+    const config = __CONFIG__;
+    config.routes = await resolveRoutes(transport, config.routes, config.remote);
     const canvas = document.querySelector('#canvas');
     const engine = new Engine({
         executable: 'index', canvas, canvasResizePolicy: 2, fileSizes: config.sizes,

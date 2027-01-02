@@ -33,6 +33,7 @@ internal sealed class AssetScheduler
     }
 
     internal readonly WebPacks Packs = new();
+    internal readonly WindowsPacks? LocalPacks = WindowsPacks.Open();
     internal AssetPhase Phase = AssetPhase.Gameplay;
     internal int Starts;
     internal int BudgetMs => Phase switch

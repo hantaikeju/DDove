@@ -5,7 +5,7 @@ using Godot;
 namespace DDove.Assets;
 
 // The mini-game owns transport and persistent files. Godot verifies the bytes in
-// its own virtual filesystem against a digest embedded at build time.
+// its own virtual filesystem against the selected pack manifest.
 internal sealed class WebPacks
 {
     private JavaScriptObject? _bridge;
@@ -20,6 +20,20 @@ internal sealed class WebPacks
             _checked = true;
         }
         _bridge?.Call("retain", path);
+    }
+
+    // The loader releases its PackedScene handle immediately after instantiation.
+    // Keep the underlying pack mounted while the instance can use its dependencies.
+    public void RetainUntilExit(Node instance, string path)
+    {
+        if (_bridge == null || string.IsNullOrEmpty(path) || !instance.IsInsideTree()) return;
+        void OnExit()
+        {
+            instance.TreeExiting -= OnExit;
+            Release(path);
+        }
+        Retain(path);
+        instance.TreeExiting += OnExit;
     }
 
     public void Release(string path) => _bridge?.Call("release", path);

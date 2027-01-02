@@ -46,6 +46,27 @@ def directory(base, target):
     return folder
 
 
+def build_settings(base, target, channel):
+    path = base.resolve() / "BuildSettings.json"
+    if path.resolve() != path:
+        raise ValueError("BuildSettings.json 不可重定向")
+    if not path.exists():
+        return "", ""
+    settings = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_fields)
+    if not isinstance(settings, dict) or settings.keys() - {"environment", "test", "release"}:
+        raise ValueError("请检查 BuildSettings.json 字段")
+    env = settings.get("environment")
+    if env not in ("local", "test", "release"):
+        raise ValueError("BuildSettings.environment 应为 local、test 或 release")
+    if env == "local" or PLATFORMS[target]["adapter"] == "windows":
+        return env, ""
+    root = settings.get(env)
+    if not root:
+        raise ValueError(f"请在 BuildSettings.json 填写 {env} 的 HTTPS 根地址")
+    validate_delivery("browser", 16, root)
+    return env, f"{root.rstrip('/')}/{target}/{channel}"
+
+
 def load(base, target, channel):
     if (not re.fullmatch(r"[a-z][a-z0-9_-]{0,39}", channel)
             or re.fullmatch(r"con|prn|aux|nul|com[1-9]|lpt[1-9]", channel)):
@@ -74,9 +95,14 @@ def load(base, target, channel):
     if not isinstance(app_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{0,80}", app_id):
         raise ValueError("请检查公开 appId 格式")
     budget, cdn = data.get("packMiB", 16), data.get("cdn", "")
+    env, root = build_settings(base, target, channel)
+    if env:
+        if "cdn" in data:
+            raise ValueError("使用 BuildSettings.json 时请移除渠道内的 cdn")
+        cdn = root
     validate_delivery(adapter, budget, cdn)
-    return dict(id=channel, name=name, packMiB=budget, cdn=cdn, appId=app_id,
-                digest=fingerprint([target, PLATFORMS[target], channel, data]))
+    return dict(environment=env, id=channel, name=name, packMiB=budget, cdn=cdn, appId=app_id,
+                digest=fingerprint([target, PLATFORMS[target], channel, data] + ([env, cdn] if env else [])))
 
 
 def catalog(base):

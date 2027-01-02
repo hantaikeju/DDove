@@ -7,7 +7,7 @@ import subprocess
 from xml.sax.saxutils import escape
 
 from check import ROOT, GODOT_REV, verify
-from player import stage_runtime
+from player import leanclr_project, stage_runtime
 
 ADAPTERS = Path(__file__).resolve().parents[1]
 OUT = ROOT / "Output/LeanCLR.Godot"
@@ -34,7 +34,7 @@ def check_bridge():
 
 
 def validate(client, data):
-    allowed = {"scripts", "code", "resources", "luban", "fallbackFont", "packs"}
+    allowed = {"scripts", "code", "resources", "luban", "fallbackFont", "packs", "sharedPack", "windowsPacks"}
     if not isinstance(data, dict) or data.keys() - allowed or type(data.get("luban", False)) is not bool:
         raise ValueError("Invalid package.json options")
     scripts = data.get("scripts")
@@ -79,12 +79,21 @@ def validate(client, data):
     groups = data.get("packs", [])
     if not isinstance(groups, list) or any(not isinstance(g, list) or not g for g in groups):
         raise ValueError("Expected nonempty pack groups")
+    if type(data.get("windowsPacks", False)) is not bool or (data.get("windowsPacks") and not groups):
+        raise ValueError("windowsPacks requires a boolean and at least one pack group when enabled")
+    packable = set(resources) - {main[1]}
+    if data.get("fallbackFont"):
+        packable.add(FALLBACK)
     seen = set()
     for group in groups:
         for path in group:
-            if not path.startswith("res://") or path[6:] not in resources or path in seen or path.endswith(".tscn"):
+            if not isinstance(path, str) or not path.startswith("res://") or path[6:] not in packable or path in seen:
                 raise ValueError(f"Invalid or duplicate pack resource {path}")
             seen.add(path)
+    if "sharedPack" in data:
+        shared = data["sharedPack"]
+        if not isinstance(shared, str) or not shared.endswith(".tscn") or shared not in seen:
+            raise ValueError("sharedPack must name a packed session scene")
     return paths
 
 
@@ -148,7 +157,7 @@ def stage(work, client, data, editor, spec, bcl, web):
     game, imports = work / "stage", work / "imports"
     game.mkdir()
     project = (client / "project.godot").read_text(encoding="utf-8-sig")
-    project = project.replace("config_version=5", 'config_version=5\ncustom_features="leanclr"', 1)
+    project = leanclr_project(project)
     project, count = re.subn(r'^project/assembly_name="[^"]+"', 'project/assembly_name="Gameplay"', project, flags=re.M)
     if count != 1:
         raise ValueError("Expected one project/assembly_name")

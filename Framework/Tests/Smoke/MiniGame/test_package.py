@@ -12,6 +12,10 @@ from package import packs, publication
 
 
 class PackageChecks(unittest.TestCase):
+    def test_leanclr_feature_in_project_root(self):
+        project = publication.leanclr_project('config_version=5\n[application]\nconfig/name="Test"')
+        self.assertIn('_custom_features="leanclr"', project.split("[application]")[0].splitlines())
+
     def test_settings(self):
         for args in (["--pack-mib=-1"], ["--pack-mib=20"], ["--cdn=https://example.org"],
                      ["--target=Douyin", "--cdn=https://user:secret@example.org"],
@@ -59,6 +63,17 @@ class PackageChecks(unittest.TestCase):
                 self.assertEqual(cfg["budget"], 8 * 1024 * 1024)
                 self.assertEqual((web / "packs" / name).is_file(), local)
                 self.assertIn("Title &amp; &lt;Tag&gt;", (web / "index.html").read_text(encoding="utf-8"))
+            web = root / "single"
+            web.mkdir()
+            (web / "index.wasm").touch()
+            opts.remote = dict(url=cdn + "CDNVersionConfig.json", platform="WebGL",
+                               channel="default", paths=list(routes))
+            package.browser(web, split, opts, root)
+            page = (web / "index.html").read_text(encoding="utf-8")
+            self.assertEqual(page.count(opts.remote["url"]), 1)
+            self.assertNotIn(key, page)
+            self.assertFalse((web / "web.json").exists())
+            self.assertFalse((web / "packs").exists())
 
     def test_allowlist(self):
         client, preset = package.project_files("AssetSmoke")
@@ -67,6 +82,15 @@ class PackageChecks(unittest.TestCase):
         for change in ({"scripts": {"Main.cs": "Main);"}},
                        {"code": ["../Assets/Main.cs"]}, {"resources": ["Main.cs"]},
                        {"packs": [["res://Icon.tres"], ["res://Icon.tres"]]}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                publication.validate(client, {**original, **change})
+
+    def test_startup_and_shared_pack_validation(self):
+        client, preset = package.project_files("AssetSmoke")
+        original = json.loads(preset.read_text(encoding="utf-8"))
+        for change in ({"windowsPacks": True, "packs": []}, {"windowsPacks": 1},
+                       {"packs": [["res://Main.tscn"]]}, {"sharedPack": "res://Main.tscn"},
+                       {"sharedPack": "res://Icon.tres"}, {"packs": [["res://" + publication.FALLBACK]]}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 publication.validate(client, {**original, **change})
 
