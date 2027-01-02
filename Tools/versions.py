@@ -14,6 +14,7 @@ import leanclr
 
 ROOT = godot.ROOT
 SETTINGS = ROOT / ".local/versions.json"
+DEFAULT_NET = "10"
 BUILDER = ROOT / "Framework/Adapters/LeanCLR.Godot/build.py"
 SAMPLES = {"basic": "基础场景", "assets": "资源与 UI", "luban": "Luban 读表", "all": "全部三个样例"}
 PYTHON = Path(sys.executable).with_name("python.exe") if sys.platform == "win32" else Path(sys.executable)
@@ -21,8 +22,8 @@ PYTHON = Path(sys.executable).with_name("python.exe") if sys.platform == "win32"
 
 @dataclass(frozen=True)
 class Selection:
-    development: str = "11"
-    release: str = "10"
+    development: str = DEFAULT_NET
+    release: str = DEFAULT_NET
     engine: str = godot.VERSION
 
     def __post_init__(self):
@@ -32,12 +33,12 @@ class Selection:
     @property
     def notice(self):
         if self.development == "10" and self.release == "11":
-            return "此跨版本组合未经项目验证。发布会用 SDK 11 重新编译，建议先运行全部样例。"
+            return "开发与发布版本不一致。10 → 11 未经项目验证，排查问题时请使用相同版本。"
         if self.release == "11":
             return "自维护 .NET 11 适配仅覆盖 Windows x64 样例。完整游戏、移动端和 Web 未验证。"
         if self.development == "11":
-            return "发布会用 SDK 10 重新编译。共享代码需兼容 net10.0。"
-        return "兼容模式使用系统 SDK 10 和锁定的 10.0.8 运行时。"
+            return "开发与发布版本不一致。11 → 10 会重新编译，共享代码需兼容 net10.0。"
+        return f"开发与发布均使用 .NET 10。LeanCLR 锁定 CoreLib {leanclr.BCL}。"
 
     @property
     def output(self):

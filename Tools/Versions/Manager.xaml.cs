@@ -109,7 +109,7 @@ internal partial class Manager : Window
     {
         if (settings == null) return;
         Notice.Text = Active.Notice;
-        Notice.SetResourceReference(TextBlock.ForegroundProperty, Release == "11" ? "Amber" : "Sub");
+        Notice.SetResourceReference(TextBlock.ForegroundProperty, Dev != Release || Release == "11" ? "Amber" : "Sub");
         Save.IsEnabled = Changed;
         ShowStatus(Changed ? "已切换，仅本次生效" : "就绪");
     }

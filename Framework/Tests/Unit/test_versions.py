@@ -14,11 +14,28 @@ import versions
 
 
 class VersionTests(unittest.TestCase):
+    def test_default_development_and_publication_use_net10(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "versions.json"
+            for invalid in (False, True):
+                if invalid:
+                    path.write_text("bad")
+                profile = versions.describe(path)["current"]
+                self.assertEqual((profile["development"], profile["release"]), ("10", "10"))
+            self.assertEqual(path.read_text(), "bad")
+        for command in versions.commands(versions.Selection(), "publish", "all"):
+            self.assertEqual(command[2:4], ["--net", "10"])
+        with patch.object(versions.leanclr, "sdk10_environment", return_value=({}, "10.0.300")), \
+                patch.object(versions, "launch_editor") as launch, patch.object(versions.dotnet11, "install") as sdk11:
+            versions.execute(versions.Selection(), "editor", Path("project.godot"))
+            launch.assert_called_once_with(Path("project.godot"), {}, "10")
+            sdk11.assert_not_called()
+
     def test_local_round_trip_and_reject_stale_settings(self):
         with tempfile.TemporaryDirectory() as tmp:
             file = Path(tmp) / "versions.json"
-            self.assertEqual(versions.load(file), versions.Selection("11", "10"))
-            selected = versions.Selection("11", "11")
+            self.assertEqual(versions.load(file), versions.Selection("10", "10"))
+            selected = versions.Selection("11", "10")
             selected.save(file)
             self.assertEqual(versions.load(file), selected)
             for data in [{"engine": "4.9", "development": "11", "release": "11"},
@@ -50,6 +67,7 @@ class VersionTests(unittest.TestCase):
         for dev in ("10", "11"):
             for release in ("10", "11"):
                 prefs = versions.Selection(dev, release)
+                self.assertEqual("不一致" in prefs.notice, dev != release)
                 commands = versions.commands(prefs, "publish", "all")
                 self.assertEqual([cmd[4:] for cmd in commands], [[], ["--assets"], ["--luban"]])
                 for cmd in commands:
